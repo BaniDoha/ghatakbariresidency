@@ -30,6 +30,7 @@ function BuildingIllustration() {
           <stop offset="1" stopColor="#416d4b" />
         </linearGradient>
       </defs>
+      <circle className="building-sun" cx="77" cy="106" r="37" fill="#fff2bc" />
       <ellipse cx="433" cy="425" rx="319" ry="27" fill="#304e45" opacity=".2" />
       <path d="M112 210h244v205H112z" fill="#e7dfd2" stroke="#c6bdaf" strokeWidth="3" />
       <path d="M103 211l129-70 132 70z" fill="#d4c6b3" stroke="#bcae9c" strokeWidth="4" />

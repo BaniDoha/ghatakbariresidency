@@ -53,7 +53,13 @@ button { cursor: pointer; }
 .hero-button { display: inline-flex; align-items: center; gap: 10px; padding: 12px 19px; border: 0; border-radius: 25px; color: white; background: #102b56; font-size: 13px; font-weight: 700; text-decoration: none; }
 .hero-button:hover { background: #173d72; }
 .hero-art { position: absolute; right: 0; bottom: -3px; z-index: 1; width: min(61vw, 850px); height: 100%; display: flex; align-items: flex-end; justify-content: flex-end; }
-.building-illustration { width: 100%; height: auto; max-height: 100%; overflow: visible; filter: drop-shadow(0 16px 18px rgba(27,54,67,.16)); }
+.building-illustration { width: 100%; height: auto; max-height: 100%; overflow: visible; filter: drop-shadow(0 16px 18px rgba(27,54,67,.16)); animation: residency-float 5s ease-in-out infinite; transform-origin: center bottom; }
+.building-sun { animation: residency-sun-glow 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes residency-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes residency-sun-glow { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: .9; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .building-illustration, .building-sun { animation: none; }
+}
 .landing-section { padding: 54px clamp(22px, 5vw, 72px); }
 .about-section { display: grid; grid-template-columns: minmax(230px, .88fr) minmax(420px, 1.55fr) minmax(140px, .48fr); align-items: center; gap: 25px; background: #fff; }
 .about-copy { text-align: center; }

@@ -39,9 +39,12 @@ async function json(path, options) {
 }
 
 async function startServer() {
+  const env = { ...process.env, PORT: String(port), LEDGER_DB_PATH: databasePath };
+  delete env.TURSO_DATABASE_URL;
+  delete env.TURSO_AUTH_TOKEN;
   const server = spawn(process.execPath, ['server/dbscript.js'], {
     cwd: root,
-    env: { ...process.env, PORT: String(port), LEDGER_DB_PATH: databasePath },
+    env,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {

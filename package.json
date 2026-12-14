@@ -11,6 +11,7 @@
     "test:api": "node server/smoke-test.js"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
