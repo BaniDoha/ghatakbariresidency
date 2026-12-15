@@ -30,6 +30,21 @@ $env:TURSO_AUTH_TOKEN = 'your-rotated-token'
 npm run dev
 ```
 
+Alternatively, create `.env.local` in the project root using dotenv syntax:
+
+```dotenv
+TURSO_DATABASE_URL=libsql://your-database.turso.io
+TURSO_AUTH_TOKEN=your-rotated-token
+```
+
+Then reset and seed the configured Turso database with:
+
+```powershell
+node --env-file=.env.local server/db/reset.js
+```
+
+This command deletes existing transactions, ATM withdrawals, and opening balances before restoring the workbook seed. It does not delete resident records. Do not commit `.env.local` or paste a real auth token into documentation.
+
 ## Deploy to Vercel
 
 Import this GitHub repository as a Vercel project. The project uses `npm run build` and publishes `dist`; API functions are in `api/`.
