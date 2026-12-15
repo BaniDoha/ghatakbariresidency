@@ -1,22 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Check, IndianRupee, Landmark, Phone, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, IndianRupee, Landmark, Pencil, Plus, Search, Trash2, UserPlus, Users } from 'lucide-react';
 import LandingPage from './LandingPage.jsx';
 
-const members = [
-  'Mr. Harisadhan Ghosh (1A)', 'Mr. Sandip Sur (1B)', 'Mr. Brahmatosh Chatterjee (1C)',
-  'Mr. Bhabani Sankar Biswas (2A)', 'Mr. Binoy Pal (2B)', 'Mr. Tirthotosh Chatterjee (2C)',
-  'Mr. Subhratosh Chatterjee (3A)', 'Mr. Soumotosh Chatterjee (3B)', 'Mr. Mohitosh Chatterjee (3C)',
-  'Mukheshji (4A)', 'Mr. Bilwatosh Chatterjee (4B)', 'Mr. Abhrotosh Chatterjee (4C)',
-  'Mr. Shamik Saha (G1)', 'Mr. Arup Kumar Ray (G2)', 'Mrs. Pranita Chatterjee (G3)',
-  'Mr. Subhabrata Paul (G4)', 'Mr. Shamik Saha (G5)', 'Saving Interest',
-];
 const debitCategories = ['[MISC]', '[SWEEPER]', 'LIFT AMC'];
 const today = new Date().toISOString().slice(0, 10);
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
-const emptySummary = { credits: 0, debits: 0, cash: 0, online: 0, due: 0, cashBalance: 0, bankBalance: 0, count: 0, balance: 0 };
+const emptySummary = { credits: 0, debits: 0, cash: 0, online: 0, cashBalance: 0, bankBalance: 0, count: 0, balance: 0 };
+const payableAmount = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const screenFromHash = () => {
   const screen = window.location.hash.slice(1);
-  return ['home', 'transactions', 'credit', 'debit', 'withdrawal'].includes(screen) ? screen : 'home';
+  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents'].includes(screen) ? screen : 'home';
 };
 
 async function request(path, options) {
@@ -32,11 +26,15 @@ async function request(path, options) {
 
 function App() {
   const [type, setType] = useState(screenFromHash);
+  const [reportingYear, setReportingYear] = useState(2026);
   const [form, setForm] = useState({ date: today, name: '', amount: '', paymentMode: 'Online', details: '' });
   const [withdrawalForm, setWithdrawalForm] = useState({ date: today, amount: '', withdrawnBy: '' });
   const [transactions, setTransactions] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [residents, setResidents] = useState([]);
   const [summary, setSummary] = useState(emptySummary);
+  const [residentForm, setResidentForm] = useState({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
+  const [editingResidentId, setEditingResidentId] = useState(null);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -46,13 +44,17 @@ function App() {
 
   async function refresh() {
     const [rows, withdrawalRows, totals] = await Promise.all([
-      request('/api/transactions'),
-      request('/api/withdrawals'),
-      request(`/api/summary?year=${new Date().getFullYear()}`),
+      request(`/api/transactions?year=${reportingYear}`),
+      request(`/api/withdrawals?year=${reportingYear}`),
+      request(`/api/summary?year=${reportingYear}`),
     ]);
     setTransactions(rows);
     setWithdrawals(withdrawalRows);
     setSummary({ ...emptySummary, ...totals });
+  }
+
+  async function refreshResidents() {
+    setResidents(await request('/api/residents'));
   }
 
   useEffect(() => {
@@ -71,6 +73,9 @@ function App() {
 
   useEffect(() => {
     if (auth.authenticated && type !== 'home') {
+      refreshResidents().catch((loadError) => setError(loadError.message));
+    }
+    if (auth.authenticated && type !== 'home' && type !== 'residents') {
       refresh().catch((loadError) => {
         if (loadError.status === 401) {
           setAuth((current) => ({ ...current, authenticated: false }));
@@ -78,7 +83,7 @@ function App() {
         setError(loadError.message);
       });
     }
-  }, [auth.authenticated, type]);
+  }, [auth.authenticated, reportingYear, type]);
 
   function openScreen(nextType) {
     window.location.hash = nextType;
@@ -86,9 +91,22 @@ function App() {
     setForm((current) => ({
       ...current,
       name: '',
-      paymentMode: nextType === 'credit' ? 'Online' : current.paymentMode === 'Due' ? 'Online' : current.paymentMode,
+      paymentMode: nextType === 'credit' ? 'Online' : current.paymentMode,
     }));
     setError('');
+  }
+
+  function changeReportingYear(year) {
+    const nextYear = Number(year);
+    setReportingYear(nextYear);
+    setForm((current) => ({
+      ...current,
+      date: `${nextYear}-${current.date.slice(5)}`,
+    }));
+    setWithdrawalForm((current) => ({
+      ...current,
+      date: `${nextYear}-${current.date.slice(5)}`,
+    }));
   }
 
   function navigateToSection(event, section) {
@@ -190,6 +208,67 @@ function App() {
     }
   }
 
+  async function saveResident(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await request('/api/residents', {
+        method: editingResidentId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editingResidentId ? { ...residentForm, id: editingResidentId } : residentForm),
+      });
+      setResidentForm({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
+      setEditingResidentId(null);
+      setNotice(editingResidentId ? 'Resident updated successfully.' : 'Resident registered successfully.');
+      await refreshResidents();
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function editResident(resident) {
+    setResidentForm({
+      name: resident.name,
+      flatNumber: resident.flatNumber,
+      phone: resident.phone,
+      email: resident.email,
+      payableAmount: payableAmount(resident.payableAmount),
+    });
+    setEditingResidentId(resident.id);
+    setError('');
+    setNotice('');
+    document.getElementById('resident-entry-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function cancelResidentEdit() {
+    setResidentForm({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
+    setEditingResidentId(null);
+    setError('');
+    setNotice('');
+  }
+
+  async function removeResident(id) {
+    try {
+      await request(`/api/residents?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await refreshResidents();
+    } catch (deleteError) {
+      setError(deleteError.message);
+    }
+  }
+
+  function selectResidentMember(value) {
+    const resident = residents.find((entry) => `${entry.name} (${entry.flatNumber})` === value);
+    setForm((current) => ({
+      ...current,
+      name: value,
+      amount: resident ? String(payableAmount(resident.payableAmount)) : current.amount,
+    }));
+  }
+
   const filteredTransactions = type === 'withdrawal'
     ? withdrawals
       .filter((entry) => `${entry.date} ${entry.withdrawnBy} ATM withdrawal`.toLowerCase().includes(search.toLowerCase()))
@@ -197,6 +276,15 @@ function App() {
       entry.type === type &&
       `${entry.name} ${entry.details} ${entry.paymentMode} ${entry.type}`.toLowerCase().includes(search.toLowerCase()),
     );
+  const filteredResidents = residents.filter((resident) =>
+    `${resident.name} ${resident.flatNumber} ${resident.phone} ${resident.email} ${resident.payableAmount}`.toLowerCase().includes(search.toLowerCase()),
+  );
+  const creditGroups = type === 'credit'
+    ? monthNames.map((month, index) => ({
+      month,
+      entries: filteredTransactions.filter((entry) => Number(entry.date.slice(5, 7)) === index + 1),
+    })).filter((group) => group.entries.length)
+    : [];
 
   return (
     <div className="app-shell">
@@ -208,8 +296,6 @@ function App() {
         <nav className="site-nav" aria-label="Main navigation">
           <a className={`site-nav-link ${type === 'home' && (!window.location.hash || window.location.hash === '#home') ? 'active' : ''}`} href="#home" onClick={(event) => navigateToSection(event, 'home')}>Home</a>
           <a className="site-nav-link" href="#about" onClick={(event) => navigateToSection(event, 'about')}>About Us</a>
-          <a className="site-nav-link" href="#amenities" onClick={(event) => navigateToSection(event, 'amenities')}>Amenities</a>
-          <a className="site-nav-link" href="#floor-plan" onClick={(event) => navigateToSection(event, 'floor-plan')}>Floor Plan</a>
           <a className="site-nav-link" href="#gallery" onClick={(event) => navigateToSection(event, 'gallery')}>Gallery</a>
           <a className="site-nav-link" href="#location" onClick={(event) => navigateToSection(event, 'location')}>Location</a>
           <a className="site-nav-link" href="#contact" onClick={(event) => navigateToSection(event, 'contact')}>Contact Us</a>
@@ -218,9 +304,7 @@ function App() {
             openScreen('transactions');
           }}>Admin</a>
         </nav>
-        {auth.required && auth.authenticated
-          ? <button className="enquire-button sign-out-button" type="button" onClick={signOut}>Sign out</button>
-          : <a className="enquire-button" href="#contact" onClick={(event) => navigateToSection(event, 'contact')}><Phone size={16} fill="currentColor" />Enquire Now</a>}
+        {auth.required && auth.authenticated && <button className="sign-out-button" type="button" onClick={signOut}>Sign out</button>}
       </header>
 
       {type === 'home' ? <LandingPage /> : (
@@ -228,23 +312,22 @@ function App() {
         <div className="page-content">
           <section className="page-heading">
             <div>
-              <p className="eyebrow">REPORTING YEAR 2026</p>
-              <h1>{type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : 'ATM withdrawal'}</h1>
-              <p className="page-subtitle">{type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : 'Move funds from the bank account to cash in hand.'}</p>
+              <p className="eyebrow">REPORTING YEAR {reportingYear}</p>
+              <h1>{type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents'}</h1>
+              <p className="page-subtitle">{type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.'}</p>
             </div>
-            <div className="date-stamp"><span>TODAY</span><strong>{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())}</strong></div>
+            <div className="date-stamp"><span>REPORTING YEAR</span><label className="year-selector"><select aria-label="Reporting year" value={reportingYear} onChange={(event) => changeReportingYear(event.target.value)}><option value="2026">2026</option><option value="2027">2027</option></select></label></div>
           </section>
 
           {auth.authenticated ? (
             <>
-          <section className="summary-strip" aria-label="Current year totals">
-            <div className="summary-item balance-summary"><span>NET BALANCE</span><strong>{money.format(summary.balance)}</strong><small>Credits less debits</small></div>
+          {type !== 'residents' && <section className="summary-strip" aria-label="Current year totals">
+            <div className="summary-item balance-summary"><span>NET BALANCE</span><strong>{money.format(summary.balance)}</strong><small>Cash plus bank balance</small></div>
             <div className="summary-item cash-summary"><span>CASH IN HAND</span><strong>{money.format(summary.cashBalance)}</strong><small>Cash credits less expenses, plus withdrawals</small></div>
             <div className="summary-item bank-summary"><span>BANK ACCOUNT</span><strong>{money.format(summary.bankBalance)}</strong><small>Online credits less expenses and withdrawals</small></div>
             <div className="summary-item"><span>TOTAL CREDIT</span><strong>{money.format(summary.credits)}</strong><small>{money.format(summary.online)} online · {money.format(summary.cash)} cash</small></div>
             <div className="summary-item"><span>TOTAL DEBIT</span><strong>{money.format(summary.debits)}</strong><small>Recorded expenses</small></div>
-            <div className="summary-item due-summary"><span>CREDIT DUE</span><strong>{money.format(summary.due)}</strong><small>Pending collection</small></div>
-          </section>
+          </section>}
 
           {type === 'transactions' ? (
             <section className="transactions-hub">
@@ -266,8 +349,66 @@ function App() {
                   <span className="landing-action-icon withdrawal"><IndianRupee size={18} /></span>
                   <span><strong>ATM withdrawal</strong><small>Move funds from bank to cash</small></span>
                 </button>
+                <button className="landing-action" type="button" onClick={() => openScreen('residents')}>
+                  <span className="landing-action-icon residents"><Users size={18} /></span>
+                  <span><strong>Residents</strong><small>Register and manage society residents</small></span>
+                </button>
               </div>
             </section>
+          ) : type === 'residents' ? (
+            <>
+              <section className="entry-panel" id="resident-entry-form">
+                <div className="panel-heading">
+                  <div><h2>{editingResidentId ? 'Edit resident' : 'Register a resident'}</h2><p>{editingResidentId ? 'Update the selected resident’s details.' : 'Add a resident to the society directory.'}</p></div>
+                  <div className="screen-type-badge residents">{editingResidentId ? <Pencil size={16} /> : <UserPlus size={16} />}{editingResidentId ? 'Editing' : 'Resident'}</div>
+                </div>
+                <form onSubmit={saveResident}>
+                  <div className="resident-form-grid">
+                    <label className="field"><span>Resident name</span><input value={residentForm.name} onChange={(event) => setResidentForm({ ...residentForm, name: event.target.value })} placeholder="Full name" required /></label>
+                    <label className="field"><span>Flat number</span><input value={residentForm.flatNumber} onChange={(event) => setResidentForm({ ...residentForm, flatNumber: event.target.value })} placeholder="e.g. 3B" required /></label>
+                    <label className="field"><span>Phone number</span><input type="tel" value={residentForm.phone} onChange={(event) => setResidentForm({ ...residentForm, phone: event.target.value })} placeholder="10-digit phone number" required /></label>
+                    <label className="field"><span>Email <em>Optional</em></span><input type="email" value={residentForm.email} onChange={(event) => setResidentForm({ ...residentForm, email: event.target.value })} placeholder="resident@example.com" /></label>
+                    <label className="field"><span>Payable amount</span><div className="amount-input"><IndianRupee size={16} /><input type="number" min="0" step="0.01" inputMode="decimal" value={residentForm.payableAmount} onChange={(event) => setResidentForm({ ...residentForm, payableAmount: event.target.value })} placeholder="0.00" required /></div></label>
+                  </div>
+                  <div className="form-footer">
+                    <p className="form-feedback" role="status">{error ? <span className="error-message">{error}</span> : notice ? <span className="success-message"><Check size={14} />{notice}</span> : <span>Flat number and phone number must be unique.</span>}</p>
+                    <div className="form-actions">
+                      {editingResidentId && <button className="secondary-button" type="button" onClick={cancelResidentEdit}>Cancel</button>}
+                      <button className="save-button" type="submit" disabled={saving}>{editingResidentId ? <Pencil size={16} /> : <UserPlus size={16} />}{saving ? 'Saving…' : editingResidentId ? 'Save changes' : 'Register resident'}</button>
+                    </div>
+                  </div>
+                </form>
+              </section>
+
+              <section className="ledger-section">
+                <div className="ledger-heading">
+                  <div><h2>Registered residents</h2><span className="entry-count">{filteredResidents.length} {filteredResidents.length === 1 ? 'resident' : 'residents'}</span></div>
+                  <label className="search-box"><Search size={16} /><input aria-label="Search residents" placeholder="Search residents" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Flat</th><th>Resident name</th><th>Phone</th><th>Email</th><th className="amount-cell">Payable amount</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                    <tbody>
+                      {filteredResidents.length ? filteredResidents.map((resident) => (
+                        <tr key={resident.id}>
+                          <td className="particular-cell">{resident.flatNumber}</td>
+                          <td>{resident.name}</td>
+                          <td>{resident.phone}</td>
+                          <td>{resident.email || '—'}</td>
+                          <td className="amount-cell">{money.format(payableAmount(resident.payableAmount))}</td>
+                          <td>
+                            <div className="row-actions">
+                              <button className="edit-button" type="button" title="Edit resident" onClick={() => editResident(resident)}><Pencil size={15} /></button>
+                              <button className="delete-button" type="button" title="Delete resident" onClick={() => removeResident(resident.id)}><Trash2 size={15} /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      )) : <tr><td className="empty-state" colSpan="6"><div className="empty-icon"><Users size={20} /></div><strong>{search ? 'No matching residents' : 'No residents registered yet'}</strong><span>{search ? 'Try another search.' : 'Registered residents will appear here.'}</span></td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
           ) : (
             <>
           <section className="entry-panel">
@@ -279,7 +420,7 @@ function App() {
             {type === 'withdrawal' ? (
               <form onSubmit={submitWithdrawal}>
                 <div className="withdrawal-form-grid">
-                  <label className="field"><span>Date</span><input type="date" value={withdrawalForm.date} onChange={(event) => setWithdrawalForm({ ...withdrawalForm, date: event.target.value })} required /></label>
+                  <label className="field"><span>Date</span><input type="date" min={`${reportingYear}-01-01`} max={`${reportingYear}-12-31`} value={withdrawalForm.date} onChange={(event) => setWithdrawalForm({ ...withdrawalForm, date: event.target.value })} required /></label>
                   <label className="field"><span>Withdrawal amount</span><div className="amount-input"><IndianRupee size={16} /><input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={withdrawalForm.amount} onChange={(event) => setWithdrawalForm({ ...withdrawalForm, amount: event.target.value })} required /></div></label>
                   <label className="field"><span>Withdrawal by <em>Optional</em></span><input value={withdrawalForm.withdrawnBy} onChange={(event) => setWithdrawalForm({ ...withdrawalForm, withdrawnBy: event.target.value })} placeholder="Name of person who withdrew" /></label>
                 </div>
@@ -291,13 +432,16 @@ function App() {
             ) : (
               <form onSubmit={submit}>
                 <div className="form-grid">
-                  <label className="field"><span>Date</span><input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
+                  <label className="field"><span>Date</span><input type="date" min={`${reportingYear}-01-01`} max={`${reportingYear}-12-31`} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
                   <label className="field"><span>{type === 'credit' ? 'Member / income source' : 'Particulars'}</span>
-                    {type === 'credit' ? <select value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required><option value="" disabled>Select member or source</option>{members.map((member) => <option key={member}>{member}</option>)}</select> : <input list="debit-categories" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. LIFT AMC" required />}
+                    {type === 'credit'
+                      ? <input list="resident-members" value={form.name} onChange={(event) => selectResidentMember(event.target.value)} placeholder="Search resident or income source" required />
+                      : <input list="debit-categories" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. LIFT AMC" required />}
+                    <datalist id="resident-members">{residents.map((resident) => <option key={resident.id} value={`${resident.name} (${resident.flatNumber})`} />)}</datalist>
                     <datalist id="debit-categories">{debitCategories.map((category) => <option key={category} value={category} />)}</datalist>
                   </label>
                   <label className="field amount-field"><span>Amount</span><div className="amount-input"><IndianRupee size={16} /><input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} required /></div></label>
-                  <fieldset className="field mode-field"><legend>{type === 'credit' ? 'Received by' : 'Paid by'}</legend><div className="mode-options">{(type === 'credit' ? ['Online', 'Cash', 'Due'] : ['Online', 'Cash']).map((mode) => <button type="button" key={mode} className={form.paymentMode === mode ? 'mode-option chosen' : 'mode-option'} onClick={() => setForm({ ...form, paymentMode: mode })}>{mode}</button>)}</div></fieldset>
+                  <fieldset className="field mode-field"><legend>{type === 'credit' ? 'Received by' : 'Paid by'}</legend><div className="mode-options">{['Online', 'Cash'].map((mode) => <button type="button" key={mode} className={form.paymentMode === mode ? 'mode-option chosen' : 'mode-option'} onClick={() => setForm({ ...form, paymentMode: mode })}>{mode}</button>)}</div></fieldset>
                   <label className="field details-field"><span>Details <em>Optional</em></span><input value={form.details} onChange={(event) => setForm({ ...form, details: event.target.value })} placeholder={type === 'credit' ? 'Reference, month or note' : 'What was this expense for?'} /></label>
                 </div>
                 <div className="form-footer">
@@ -313,31 +457,62 @@ function App() {
               <div><h2>{type === 'withdrawal' ? 'Recent ATM withdrawals' : 'Recent entries'}</h2><span className="entry-count">{filteredTransactions.length} {filteredTransactions.length === 1 ? 'entry' : 'entries'}</span></div>
               <label className="search-box"><Search size={16} /><input aria-label="Search transactions" placeholder="Search entries" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
             </div>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Date</th>{type === 'withdrawal' ? <><th>Withdrawal by</th><th className="amount-cell">Amount withdrawn</th></> : <><th>Particulars</th><th>Type</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th></>}<th><span className="sr-only">Actions</span></th></tr></thead>
-                <tbody>
-                  {filteredTransactions.length ? filteredTransactions.map((entry) => type === 'withdrawal' ? (
-                    <tr key={entry.id}>
-                      <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
-                      <td className="particular-cell">{entry.withdrawnBy || '—'}</td>
-                      <td className="amount-cell debit">{money.format(entry.amount)}</td>
-                      <td><button className="delete-button" type="button" title="Delete withdrawal" onClick={() => removeWithdrawal(entry.id)}><Trash2 size={15} /></button></td>
-                    </tr>
-                  ) : (
-                    <tr key={entry.id}>
-                      <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
-                      <td className="particular-cell">{entry.name}</td>
-                      <td><span className={`type-tag ${entry.type}`}>{entry.type === 'credit' ? 'Credit' : 'Debit'}</span></td>
-                      <td>{entry.paymentMode}</td><td className="details-cell">{entry.details || '—'}</td>
-                      <td className={`amount-cell ${entry.type}`}>{entry.type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
-                      <td><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
-                    </tr>
-                  )) : <tr><td className="empty-state" colSpan={type === 'withdrawal' ? 4 : 7}><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : type === 'withdrawal' ? 'No withdrawals recorded yet' : 'No entries recorded yet'}</strong><span>{search ? 'Try another search.' : type === 'withdrawal' ? 'Recorded ATM withdrawals will appear here.' : 'Your saved credits and debits will appear here.'}</span></td></tr>}
-                </tbody>
-              </table>
-            </div>
-            <div className="table-footnote"><span><span className="live-dot" />Live ledger</span><span>Showing latest {Math.min(filteredTransactions.length, 100)} entries</span></div>
+            {type === 'credit' ? (
+              <div className="month-panels">
+                {creditGroups.length ? creditGroups.map(({ month, entries }) => {
+                  const monthTotal = entries.reduce((total, entry) => total + Number(entry.amount), 0);
+                  return (
+                    <details className="month-panel" key={month} open={month === monthNames[new Date().getMonth()]}>
+                      <summary>
+                        <span><strong>{month} {reportingYear}</strong><small>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small></span>
+                        <span className="month-panel-total">{money.format(monthTotal)}<ChevronDown size={17} /></span>
+                      </summary>
+                      <div className="table-wrap">
+                        <table>
+                          <thead><tr><th>Date</th><th>Particulars</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                          <tbody>{entries.map((entry) => (
+                            <tr key={entry.id}>
+                              <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                              <td className="particular-cell">{entry.name}</td>
+                              <td>{entry.paymentMode}</td>
+                              <td className="details-cell">{entry.details || '—'}</td>
+                              <td className="amount-cell credit">+{money.format(entry.amount)}</td>
+                              <td><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
+                            </tr>
+                          ))}</tbody>
+                        </table>
+                      </div>
+                    </details>
+                  );
+                }) : <div className="empty-state month-empty"><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : 'No credit entries recorded yet'}</strong><span>{search ? 'Try another search.' : 'Saved credits will appear here.'}</span></div>}
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th>{type === 'withdrawal' ? <><th>Withdrawal by</th><th className="amount-cell">Amount withdrawn</th></> : <><th>Particulars</th><th>Type</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th></>}<th><span className="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    {filteredTransactions.length ? filteredTransactions.map((entry) => type === 'withdrawal' ? (
+                      <tr key={entry.id}>
+                        <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                        <td className="particular-cell">{entry.withdrawnBy || '—'}</td>
+                        <td className="amount-cell debit">{money.format(entry.amount)}</td>
+                        <td><button className="delete-button" type="button" title="Delete withdrawal" onClick={() => removeWithdrawal(entry.id)}><Trash2 size={15} /></button></td>
+                      </tr>
+                    ) : (
+                      <tr key={entry.id}>
+                        <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                        <td className="particular-cell">{entry.name}</td>
+                        <td><span className={`type-tag ${entry.type}`}>{entry.type === 'credit' ? 'Credit' : 'Debit'}</span></td>
+                        <td>{entry.paymentMode}</td><td className="details-cell">{entry.details || '—'}</td>
+                        <td className={`amount-cell ${entry.type}`}>−{money.format(entry.amount)}</td>
+                        <td><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
+                      </tr>
+                    )) : <tr><td className="empty-state" colSpan={type === 'withdrawal' ? 4 : 7}><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : type === 'withdrawal' ? 'No withdrawals recorded yet' : 'No entries recorded yet'}</strong><span>{search ? 'Try another search.' : type === 'withdrawal' ? 'Recorded ATM withdrawals will appear here.' : 'Your saved credits and debits will appear here.'}</span></td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="table-footnote"><span><span className="live-dot" />Live ledger</span><span>{type === 'credit' ? `${creditGroups.length} months` : `Showing ${filteredTransactions.length} entries`}</span></div>
           </section>
             </>
           )}

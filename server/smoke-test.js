@@ -31,6 +31,7 @@ await new Promise((resolve, reject) => probe.close((error) => error ? reject(err
 const base = `http://127.0.0.1:${port}`;
 const insertedIds = [];
 const insertedWithdrawalIds = [];
+const insertedResidentIds = [];
 let child;
 
 async function json(path, options) {
@@ -80,6 +81,40 @@ try {
   }
 
   const before = await json('/api/summary?year=2026');
+  const year2027Before = await json('/api/summary?year=2027');
+  if (
+    Math.abs(year2027Before.payload.cashBalance - before.payload.cashBalance) > 0.01 ||
+    Math.abs(year2027Before.payload.bankBalance - before.payload.bankBalance) > 0.01 ||
+    Math.abs(year2027Before.payload.balance - before.payload.balance) > 0.01
+  ) {
+    throw new Error(`2027 opening balances did not carry forward from 2026: ${JSON.stringify({ before: before.payload, year2027Before: year2027Before.payload })}`);
+  }
+  const year2027Entries = [
+    { type: 'credit', name: '2027 API Credit', date: '2027-01-15', amount: 200, paymentMode: 'Online' },
+    { type: 'debit', name: '2027 API Debit', date: '2027-02-15', amount: 50, paymentMode: 'Cash' },
+  ];
+  for (const entry of year2027Entries) {
+    const result = await json('/api/transactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    });
+    if (result.response.status !== 201) throw new Error(`2027 entry failed: ${JSON.stringify(result.payload)}`);
+    insertedIds.push(result.payload.id);
+  }
+  const year2027Transactions = await json('/api/transactions?year=2027');
+  const year2027Summary = await json('/api/summary?year=2027');
+  if (
+    year2027Transactions.payload.length !== 2 ||
+    year2027Transactions.payload.some((entry) => entry.date.startsWith('2026')) ||
+    year2027Summary.payload.credits !== 200 ||
+    year2027Summary.payload.debits !== 50 ||
+    Math.abs(year2027Summary.payload.cashBalance - (year2027Before.payload.cashBalance - 50)) > 0.01 ||
+    Math.abs(year2027Summary.payload.bankBalance - (year2027Before.payload.bankBalance + 200)) > 0.01 ||
+    Math.abs(year2027Summary.payload.balance - (year2027Before.payload.balance + 150)) > 0.01
+  ) {
+    throw new Error('2027 transactions or carry-forward balances were not isolated correctly.');
+  }
   const testEntries = [
     { type: 'credit', name: 'API Test Credit', date: '2026-12-13', amount: 123, paymentMode: 'Online' },
     { type: 'debit', name: 'API Test Debit', date: '2026-12-13', amount: 23, paymentMode: 'Cash' },
@@ -97,6 +132,13 @@ try {
     insertedIds.push(result.payload.id);
   }
 
+  const dueEntry = await json('/api/transactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'credit', name: 'Rejected Due Entry', date: '2026-12-13', amount: 10, paymentMode: 'Due' }),
+  });
+  if (dueEntry.response.status !== 400) throw new Error('Due payment mode was not rejected.');
+
   const withdrawalResult = await json('/api/withdrawals', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -105,16 +147,57 @@ try {
   if (withdrawalResult.response.status !== 201) throw new Error(`ATM withdrawal failed: ${JSON.stringify(withdrawalResult.payload)}`);
   insertedWithdrawalIds.push(withdrawalResult.payload.id);
 
-  const [list, withdrawals, summary] = await Promise.all([
+  const residentResult = await json('/api/residents', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'API Test Resident',
+      flatNumber: 'T1',
+      phone: '9999999999',
+      email: 'resident@example.com',
+      payableAmount: 1250,
+    }),
+  });
+  if (residentResult.response.status !== 201) throw new Error(`Resident registration failed: ${JSON.stringify(residentResult.payload)}`);
+  insertedResidentIds.push(residentResult.payload.id);
+
+  const duplicateResident = await json('/api/residents', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Duplicate Resident',
+      flatNumber: 'T1',
+      phone: '8888888888',
+    }),
+  });
+  if (duplicateResident.response.status !== 409) throw new Error('Duplicate resident registration was not rejected.');
+
+  const updatedResident = await json('/api/residents', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: insertedResidentIds[0],
+      name: 'Updated API Resident',
+      flatNumber: 'T2',
+      phone: '7777777777',
+      email: 'updated@example.com',
+      payableAmount: 1500,
+    }),
+  });
+  if (updatedResident.response.status !== 200) throw new Error(`Resident update failed: ${JSON.stringify(updatedResident.payload)}`);
+
+  const [list, withdrawals, residents, summary] = await Promise.all([
     json('/api/transactions'),
     json('/api/withdrawals'),
+    json('/api/residents'),
     json('/api/summary?year=2026'),
   ]);
   const hasCredit = list.payload.some((entry) => entry.id === insertedIds[0] && entry.type === 'credit');
   const hasDebit = list.payload.some((entry) => entry.id === insertedIds[1] && entry.type === 'debit');
   const hasWithdrawal = withdrawals.payload.some((entry) => entry.id === insertedWithdrawalIds[0] && entry.amount === 30 && entry.withdrawnBy === 'API test operator');
+  const hasResident = residents.payload.some((entry) => entry.id === insertedResidentIds[0] && entry.name === 'Updated API Resident' && entry.flatNumber === 'T2' && entry.payableAmount === 1500);
   const keptLegacyWithdrawal = withdrawals.payload.some((entry) => entry.id === 1 && entry.date === '2026-01-02' && entry.amount === 25 && entry.withdrawnBy === '');
-  if (!hasCredit || !hasDebit || !hasWithdrawal || !keptLegacyWithdrawal) throw new Error('Saved entries were missing or legacy withdrawal data was not preserved.');
+  if (!hasCredit || !hasDebit || !hasWithdrawal || !hasResident || !keptLegacyWithdrawal) throw new Error('Saved entries were missing or legacy withdrawal data was not preserved.');
   if (
     summary.payload.credits - before.payload.credits !== 173 ||
     summary.payload.debits - before.payload.debits !== 33 ||
@@ -132,6 +215,10 @@ try {
   for (const id of insertedWithdrawalIds) {
     const result = await json(`/api/withdrawals/${id}`, { method: 'DELETE' });
     if (!result.response.ok) throw new Error(`Delete failed for ATM withdrawal ${id}.`);
+  }
+  for (const id of insertedResidentIds) {
+    const result = await json(`/api/residents/${id}`, { method: 'DELETE' });
+    if (!result.response.ok) throw new Error(`Delete failed for resident ${id}.`);
   }
 
   const persistenceResult = await json('/api/transactions', {
@@ -193,7 +280,7 @@ try {
   if (!logout.response.ok || !logout.response.headers.get('set-cookie')?.includes('Max-Age=0') || loggedOutSession.payload.authenticated) {
     throw new Error('Logout did not clear the browser session cookie.');
   }
-  console.log('API smoke test passed: CRUD, persistence, balances, and admin session protection.');
+  console.log('API smoke test passed: CRUD, residents, persistence, balances, and admin session protection.');
 } finally {
   await stopServer(child);
   rmSync(testDirectory, { recursive: true, force: true });

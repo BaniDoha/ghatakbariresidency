@@ -6,8 +6,8 @@ const features = [
   { icon: ShieldCheck, title: 'Enhanced security', description: 'A welcoming place designed with peace of mind.' },
   { icon: Car, title: 'Easy connectivity', description: 'Convenient access around Shyampukur, Kolkata.' },
 ];
-const googleMapsUrl = 'https://www.google.com/maps/search/?api=1&query=5%2F1A%2F1%20Shyampukur%20Street%2C%20Kolkata%20700004';
-const googleMapsEmbedUrl = 'https://maps.google.com/maps?q=5%2F1A%2F1%20Shyampukur%20Street%2C%20Kolkata%20700004&output=embed';
+const googleMapsUrl = 'https://www.google.com/maps/@22.5980401,88.3654166,17z';
+const googleMapsEmbedUrl = 'https://www.google.com/maps?q=Ghatak+Bari+Residency&ll=22.5980401,88.3654166&z=17&output=embed';
 
 function BuildingIllustration() {
   return (
@@ -88,7 +88,7 @@ export default function LandingPage() {
           <p className="section-eyebrow">ABOUT GHATAKBARI RESIDENCY</p>
           <h2>A place where life feels better</h2>
           <p>Discover thoughtfully designed homes in a peaceful, well-connected Kolkata neighbourhood, with a caring community and room to feel at home.</p>
-          <a className="text-link" href="#amenities">Explore the community <ArrowRight size={16} /></a>
+          <a className="text-link" href="#gallery">Explore the community <ArrowRight size={16} /></a>
         </div>
         <div className="community-cards" aria-label="Community highlights">
           <article className="community-card garden-card"><Leaf size={29} /><strong>Green spaces</strong></article>
@@ -100,34 +100,6 @@ export default function LandingPage() {
           <strong>Google AdSense</strong>
           <small>Ad placement placeholder</small>
         </aside>
-      </section>
-
-      <section className="amenities-section landing-section" id="amenities">
-        <div className="section-heading">
-          <p className="section-eyebrow">MADE FOR EVERYDAY LIVING</p>
-          <h2>Comforts that bring us together</h2>
-        </div>
-        <div className="amenity-grid">
-          {features.map(({ icon: Icon, title, description }) => (
-            <article className="amenity-card" key={title}>
-              <span><Icon size={22} /></span>
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="floor-plan-section landing-section" id="floor-plan">
-        <div>
-          <p className="section-eyebrow">FLOOR PLAN</p>
-          <h2>Space to make your own</h2>
-          <p>Explore the residence layout and find a home that fits your needs.</p>
-        </div>
-        <div className="floor-plan-placeholder" aria-label="Floor plan information placeholder">
-          <div className="floor-plan-lines"><span /><span /><span /><span /><span /></div>
-          <small>Floor plan details</small>
-        </div>
       </section>
 
       <section className="gallery-section landing-section" id="gallery">
@@ -157,6 +129,12 @@ export default function LandingPage() {
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
           />
+          <div className="map-place-card">
+            <span className="map-place-label">Apartment building</span>
+            <strong>Ghatak Bari Residency</strong>
+            <p>5/1A/1 Shyampukur Street, Shyam Bazar, Kolkata, West Bengal 700004</p>
+            <a href={googleMapsUrl} target="_blank" rel="noreferrer">View on Google Maps <ArrowRight size={14} /></a>
+          </div>
         </div>
         <p>We’d be happy to help you learn more about the community.</p>
         <a className="hero-button" href={googleMapsUrl} target="_blank" rel="noreferrer">Open in Google Maps <ArrowRight size={18} /></a>

@@ -20,6 +20,8 @@ By default, ledger data is stored locally in `server/data/society.sqlite`. To us
 
 Database connection settings are in `server/db/connection.js`, while the idempotent schema setup is in `server/db/init.js`. The API initializes missing tables on startup without deleting existing data. You can also run `npm run db:init` to create any missing tables manually in the configured database; it preserves existing records.
 
+On the first deployment, `npm run db:init` seeds an empty database with the 2026 transactions from `Society_Audit_Report_2026.xlsx`, excluding unpaid `Due` entries, and records the 2025 closing balances. The account report contains a ₹6,721 bank reconciliation adjustment for entries that appear in the transaction report but are excluded from its bank collection totals; this is stored explicitly in `account_balances`. Existing transaction data is never overwritten by initialization. To explicitly reset local or configured database transaction data and restore the workbook seed, run `npm run db:reset`. This command deletes existing transactions, ATM withdrawals, and opening balances; it does not delete resident records.
+
 For local development with Turso, set the two environment variables in the same terminal before starting the server:
 
 ```powershell

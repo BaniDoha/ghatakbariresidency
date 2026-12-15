@@ -11,6 +11,7 @@
     "build": "npm run db:init && vite build",
     "start": "node server/dbscript.js",
     "db:init": "node server/db/init.js",
+    "db:reset": "node server/db/reset.js",
     "test:api": "node server/smoke-test.js"
   },
   "dependencies": {

@@ -2,6 +2,21 @@ import { all, get, run } from './db/connection.js';
 import { handleAuthRequest, requireAuthentication } from './auth-handler.js';
 import { readJson, sendJson } from './http-utils.js';
 
+function parseResident(value) {
+  const name = String(value.name || '').trim();
+  const flatNumber = String(value.flatNumber || '').trim();
+  const phone = String(value.phone || '').trim();
+  const email = String(value.email || '').trim();
+  const payableAmount = value.payableAmount === undefined || value.payableAmount === '' ? 0 : Number(value.payableAmount);
+  if (!name || !flatNumber || !phone) return null;
+  if (!Number.isFinite(payableAmount) || payableAmount < 0) return null;
+  return { name, flatNumber, phone, email, payableAmount };
+}
+
+function isUniqueConstraintError(error) {
+  return String(error.message || '').toLowerCase().includes('unique constraint');
+}
+
 export async function handleApiRequest(request, response) {
   const url = new URL(request.url, 'http://localhost');
   if (url.pathname === '/api/auth') {
@@ -15,40 +30,83 @@ export async function handleApiRequest(request, response) {
   if (!requireAuthentication(request, response)) return;
 
   if (url.pathname === '/api/transactions' && request.method === 'GET') {
+    const year = url.searchParams.get('year');
     const transactions = await all(`
       SELECT id, type, name, transaction_date AS date, amount, payment_mode AS paymentMode, details
-      FROM transactions ORDER BY transaction_date DESC, id DESC LIMIT 100
-    `);
+      FROM transactions
+      WHERE ? IS NULL OR substr(transaction_date, 1, 4) = ?
+      ORDER BY transaction_date DESC, id DESC
+    `, [year, year]);
     sendJson(response, 200, transactions);
     return;
   }
 
   if (url.pathname === '/api/withdrawals' && request.method === 'GET') {
+    const year = url.searchParams.get('year');
     const withdrawals = await all(`
       SELECT id, withdrawal_date AS date, amount, withdrawn_by AS withdrawnBy
-      FROM atm_withdrawals ORDER BY withdrawal_date DESC, id DESC LIMIT 100
-    `);
+      FROM atm_withdrawals
+      WHERE ? IS NULL OR substr(withdrawal_date, 1, 4) = ?
+      ORDER BY withdrawal_date DESC, id DESC
+    `, [year, year]);
     sendJson(response, 200, withdrawals);
     return;
   }
 
+  if (url.pathname === '/api/residents' && request.method === 'GET') {
+    const residents = await all(`
+      SELECT id, name, flat_number AS flatNumber, phone, email,
+        COALESCE(payable_amount, 0) AS payableAmount
+      FROM residents ORDER BY flat_number COLLATE NOCASE, name COLLATE NOCASE
+    `);
+    sendJson(response, 200, residents);
+    return;
+  }
+
   if (url.pathname === '/api/summary' && request.method === 'GET') {
-    const year = String(url.searchParams.get('year') || new Date().getFullYear());
+    const year = Number(url.searchParams.get('year') || new Date().getFullYear());
+    if (![2026, 2027].includes(year)) {
+      sendJson(response, 400, { error: 'Select a supported reporting year.' });
+      return;
+    }
     const totals = await get(`
       SELECT
         COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS credits,
         COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS debits,
         COALESCE(SUM(CASE WHEN type = 'credit' AND payment_mode = 'Cash' THEN amount ELSE 0 END), 0) AS cash,
         COALESCE(SUM(CASE WHEN type = 'credit' AND payment_mode = 'Online' THEN amount ELSE 0 END), 0) AS online,
-        COALESCE(SUM(CASE WHEN type = 'credit' AND payment_mode = 'Due' THEN amount ELSE 0 END), 0) AS due,
-        COALESCE(SUM(CASE WHEN payment_mode = 'Cash' AND type = 'credit' THEN amount WHEN payment_mode = 'Cash' AND type = 'debit' THEN -amount ELSE 0 END), 0) +
-          COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = ?), 0) AS cashBalance,
-        COALESCE(SUM(CASE WHEN payment_mode = 'Online' AND type = 'credit' THEN amount WHEN payment_mode = 'Online' AND type = 'debit' THEN -amount ELSE 0 END), 0) -
-          COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = ?), 0) AS bankBalance,
+        COALESCE(SUM(CASE WHEN type = 'debit' AND payment_mode = 'Cash' THEN amount ELSE 0 END), 0) AS cashDebits,
+        COALESCE(SUM(CASE WHEN type = 'debit' AND payment_mode = 'Online' THEN amount ELSE 0 END), 0) AS onlineDebits,
         COUNT(*) AS count
       FROM transactions WHERE substr(transaction_date, 1, 4) = ?
-    `, [year, year, year]);
-    sendJson(response, 200, { ...totals, balance: totals.credits - totals.debits, year });
+    `, [String(year)]);
+    const carryForward = await get(`
+      SELECT
+        COALESCE((SELECT cash_balance FROM account_balances WHERE year = 2025), 1100) +
+          COALESCE(SUM(CASE WHEN payment_mode = 'Cash' AND type = 'credit' THEN amount
+            WHEN payment_mode = 'Cash' AND type = 'debit' THEN -amount ELSE 0 END), 0) +
+          COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = '2026'), 0) AS cashBalance,
+        COALESCE((SELECT bank_balance FROM account_balances WHERE year = 2025), 3168) +
+          COALESCE((SELECT bank_adjustment FROM account_balances WHERE year = 2026), -6721) +
+          COALESCE(SUM(CASE WHEN payment_mode = 'Online' AND type = 'credit' THEN amount
+            WHEN payment_mode = 'Online' AND type = 'debit' THEN -amount ELSE 0 END), 0) -
+          COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = '2026'), 0) AS bankBalance
+      FROM transactions WHERE substr(transaction_date, 1, 4) = '2026'
+    `);
+    const selectedWithdrawals = await get(`
+      SELECT COALESCE(SUM(amount), 0) AS amount
+      FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = ?
+    `, [String(year)]);
+    const openingCash = year === 2026 ? 1100 : carryForward.cashBalance;
+    const openingBank = year === 2026 ? 3168 - 6721 : carryForward.bankBalance;
+    const cashBalance = openingCash +
+      (totals.cash - totals.cashDebits) +
+      selectedWithdrawals.amount;
+    const bankBalance = openingBank +
+      (totals.online - totals.onlineDebits) -
+      selectedWithdrawals.amount;
+    const balance = cashBalance + bankBalance;
+    sendJson(response, 200, { ...totals, cashBalance, bankBalance, balance, year });
     return;
   }
 
@@ -75,6 +133,49 @@ export async function handleApiRequest(request, response) {
     return;
   }
 
+  if (url.pathname === '/api/residents' && ['POST', 'PUT'].includes(request.method)) {
+    let resident;
+    try {
+      resident = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Request body must be valid JSON.' });
+      return;
+    }
+    const values = parseResident(resident);
+    if (!values) {
+      sendJson(response, 400, { error: 'Enter the resident name, flat number, phone number, and a valid payable amount.' });
+      return;
+    }
+    try {
+      if (request.method === 'POST') {
+        const result = await run(`
+          INSERT INTO residents (name, flat_number, phone, email, payable_amount)
+          VALUES (?, ?, ?, ?, ?)
+        `, [values.name, values.flatNumber, values.phone, values.email, values.payableAmount]);
+        sendJson(response, 201, { id: Number(result.lastInsertRowid) });
+      } else {
+        const residentId = Number(resident.id);
+        if (!Number.isInteger(residentId) || residentId <= 0) {
+          sendJson(response, 400, { error: 'A valid resident ID is required.' });
+          return;
+        }
+        const result = await run(`
+          UPDATE residents
+          SET name = ?, flat_number = ?, phone = ?, email = ?, payable_amount = ?
+          WHERE id = ?
+        `, [values.name, values.flatNumber, values.phone, values.email, values.payableAmount, residentId]);
+        sendJson(response, result.changes ? 200 : 404, { updated: Boolean(result.changes) });
+      }
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        sendJson(response, 409, { error: 'A resident is already registered with this flat number or phone number.' });
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+
   if (url.pathname === '/api/transactions' && request.method === 'POST') {
     let entry;
     try {
@@ -88,7 +189,7 @@ export async function handleApiRequest(request, response) {
     const transactionDate = String(entry.date || '');
     const amount = Number(entry.amount);
     const paymentMode = String(entry.paymentMode || '');
-    const allowedModes = type === 'credit' ? ['Online', 'Cash', 'Due'] : ['Online', 'Cash'];
+    const allowedModes = ['Online', 'Cash'];
     if (!type || !name || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate) || !Number.isFinite(amount) || amount <= 0 || !allowedModes.includes(paymentMode)) {
       sendJson(response, 400, { error: 'Enter a valid type, date, name, positive amount, and payment method.' });
       return;
@@ -111,6 +212,13 @@ export async function handleApiRequest(request, response) {
   const withdrawalId = url.pathname.match(/^\/api\/withdrawals\/(\d+)$/)?.[1] || url.searchParams.get('id');
   if (url.pathname.startsWith('/api/withdrawals') && request.method === 'DELETE' && withdrawalId && /^\d+$/.test(withdrawalId)) {
     const result = await run('DELETE FROM atm_withdrawals WHERE id = ?', [Number(withdrawalId)]);
+    sendJson(response, result.changes ? 200 : 404, { deleted: Boolean(result.changes) });
+    return;
+  }
+
+  const residentId = url.pathname.match(/^\/api\/residents\/(\d+)$/)?.[1] || url.searchParams.get('id');
+  if (url.pathname.startsWith('/api/residents') && request.method === 'DELETE' && residentId && /^\d+$/.test(residentId)) {
+    const result = await run('DELETE FROM residents WHERE id = ?', [Number(residentId)]);
     sendJson(response, result.changes ? 200 : 404, { deleted: Boolean(result.changes) });
     return;
   }

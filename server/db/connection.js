@@ -78,6 +78,23 @@ export async function executeBatch(statements) {
   localDatabase.exec(statements.join(';\n'));
 }
 
+export async function executeTransaction(statements) {
+  if (tursoClient) {
+    await tursoClient.batch(statements.map(({ sql, args = [] }) => ({ sql, args })), 'write');
+    return;
+  }
+  localDatabase.exec('BEGIN');
+  try {
+    for (const { sql, args = [] } of statements) {
+      localDatabase.prepare(sql).run(...args);
+    }
+    localDatabase.exec('COMMIT');
+  } catch (error) {
+    localDatabase.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export async function closeDatabase() {
   if (tursoClient) {
     await tursoClient.close();
