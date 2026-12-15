@@ -302,7 +302,7 @@ function App() {
           <a className={`site-nav-link ${type !== 'home' ? 'active' : ''}`} href="#transactions" onClick={(event) => {
             event.preventDefault();
             openScreen('transactions');
-          }}>Admin</a>
+          }}>Ledger</a>
         </nav>
         {auth.required && auth.authenticated && <button className="sign-out-button" type="button" onClick={signOut}>Sign out</button>}
       </header>
