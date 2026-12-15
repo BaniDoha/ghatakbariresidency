@@ -20,9 +20,13 @@ const screenFromHash = () => {
 };
 
 async function request(path, options) {
-  const response = await fetch(path, options);
+  const response = await fetch(path, { credentials: 'same-origin', ...options });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || 'Something went wrong.');
+  if (!response.ok) {
+    const error = new Error(payload.error || 'Something went wrong.');
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 
@@ -37,6 +41,8 @@ function App() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [auth, setAuth] = useState({ checking: true, required: false, configured: false, authenticated: false });
+  const [loginPassword, setLoginPassword] = useState('');
 
   async function refresh() {
     const [rows, withdrawalRows, totals] = await Promise.all([
@@ -50,13 +56,29 @@ function App() {
   }
 
   useEffect(() => {
-    refresh().catch((loadError) => setError(loadError.message));
+    request('/api/auth')
+      .then((session) => setAuth({ ...session, checking: false }))
+      .catch((loadError) => {
+        setAuth({ checking: false, required: true, configured: false, authenticated: false });
+        setError(loadError.message);
+      });
     function syncTypeFromHash() {
       setType(screenFromHash());
     }
     window.addEventListener('hashchange', syncTypeFromHash);
     return () => window.removeEventListener('hashchange', syncTypeFromHash);
   }, []);
+
+  useEffect(() => {
+    if (auth.authenticated && type !== 'home') {
+      refresh().catch((loadError) => {
+        if (loadError.status === 401) {
+          setAuth((current) => ({ ...current, authenticated: false }));
+        }
+        setError(loadError.message);
+      });
+    }
+  }, [auth.authenticated, type]);
 
   function openScreen(nextType) {
     window.location.hash = nextType;
@@ -74,6 +96,38 @@ function App() {
     setType('home');
     if (window.location.hash !== `#${section}`) window.location.hash = section;
     requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' }));
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const session = await request('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: loginPassword }),
+      });
+      setAuth((current) => ({ ...current, ...session, checking: false }));
+      setLoginPassword('');
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      await request('/api/auth', { method: 'DELETE' });
+      setAuth((current) => ({ ...current, authenticated: false }));
+      setTransactions([]);
+      setWithdrawals([]);
+      setSummary(emptySummary);
+      setError('');
+    } catch (logoutError) {
+      setError(logoutError.message);
+    }
   }
 
   async function submit(event) {
@@ -120,7 +174,7 @@ function App() {
 
   async function removeEntry(id) {
     try {
-      await request(`/api/transactions/${id}`, { method: 'DELETE' });
+      await request(`/api/transactions?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       await refresh();
     } catch (deleteError) {
       setError(deleteError.message);
@@ -129,7 +183,7 @@ function App() {
 
   async function removeWithdrawal(id) {
     try {
-      await request(`/api/withdrawals/${id}`, { method: 'DELETE' });
+      await request(`/api/withdrawals?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       await refresh();
     } catch (deleteError) {
       setError(deleteError.message);
@@ -164,7 +218,9 @@ function App() {
             openScreen('transactions');
           }}>Admin</a>
         </nav>
-        <a className="enquire-button" href="#contact" onClick={(event) => navigateToSection(event, 'contact')}><Phone size={16} fill="currentColor" />Enquire Now</a>
+        {auth.required && auth.authenticated
+          ? <button className="enquire-button sign-out-button" type="button" onClick={signOut}>Sign out</button>
+          : <a className="enquire-button" href="#contact" onClick={(event) => navigateToSection(event, 'contact')}><Phone size={16} fill="currentColor" />Enquire Now</a>}
       </header>
 
       {type === 'home' ? <LandingPage /> : (
@@ -179,6 +235,8 @@ function App() {
             <div className="date-stamp"><span>TODAY</span><strong>{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())}</strong></div>
           </section>
 
+          {auth.authenticated ? (
+            <>
           <section className="summary-strip" aria-label="Current year totals">
             <div className="summary-item balance-summary"><span>NET BALANCE</span><strong>{money.format(summary.balance)}</strong><small>Credits less debits</small></div>
             <div className="summary-item cash-summary"><span>CASH IN HAND</span><strong>{money.format(summary.cashBalance)}</strong><small>Cash credits less expenses, plus withdrawals</small></div>
@@ -284,6 +342,25 @@ function App() {
             </>
           )}
           <footer className="page-footer"><span><Landmark size={14} /> Ghatakbari Residency</span><span>Amounts in Indian rupees (INR)</span></footer>
+            </>
+          ) : (
+            <section className="entry-panel admin-login">
+              <div className="panel-heading">
+                <div><h2>Admin sign-in</h2><p>Sign in to view and manage society ledger records.</p></div>
+              </div>
+              {auth.checking ? <p role="status">Checking admin access…</p> : !auth.configured ? (
+                <p className="error-message" role="alert">Admin access is not configured on the server. Set the required environment variables before using the ledger.</p>
+              ) : (
+                <form onSubmit={signIn}>
+                  <label className="field"><span>Admin password</span><input type="password" autoComplete="current-password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required /></label>
+                  <div className="form-footer">
+                    <p className="form-feedback" role="status">{error ? <span className="error-message">{error}</span> : <span>Access is protected by a secure server session.</span>}</p>
+                    <button className="save-button" type="submit" disabled={saving}>{saving ? 'Signing in…' : 'Sign in'}</button>
+                  </div>
+                </form>
+              )}
+            </section>
+          )}
         </div>
       </main>
       )}

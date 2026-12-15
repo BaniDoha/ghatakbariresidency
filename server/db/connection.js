@@ -11,6 +11,9 @@ export const databasePath = process.env.LEDGER_DB_PATH
 const tursoUrl = process.env.TURSO_DATABASE_URL;
 const authToken = process.env.TURSO_AUTH_TOKEN;
 
+if (process.env.VERCEL && !tursoUrl) {
+  throw new Error('TURSO_DATABASE_URL is required for Vercel deployments.');
+}
 if (tursoUrl && !authToken) {
   throw new Error('TURSO_AUTH_TOKEN is required when TURSO_DATABASE_URL is set.');
 }

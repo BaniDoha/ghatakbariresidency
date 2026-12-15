@@ -27,3 +27,24 @@ $env:TURSO_DATABASE_URL = 'libsql://your-database.turso.io'
 $env:TURSO_AUTH_TOKEN = 'your-rotated-token'
 npm run dev
 ```
+
+## Deploy to Vercel
+
+Import this GitHub repository as a Vercel project. The project uses `npm run build` and publishes `dist`; API functions are in `api/`.
+
+Add these server-side environment variables in Vercel Project Settings:
+
+- `TURSO_DATABASE_URL`
+- `TURSO_AUTH_TOKEN`
+- `LEDGER_ADMIN_PASSWORD`
+- `LEDGER_SESSION_SECRET`
+
+Use a newly rotated Turso token, a strong admin password, and a random session secret. Keep all four values out of Git and do not prefix them with `VITE_`. The Admin link prompts for the password; the server issues an HttpOnly session cookie. The Vercel API refuses to use local SQLite or serve ledger data if the remote database or authentication settings are missing.
+
+Set Vercel's Node.js version to 22.x or newer. Generate a session secret locally with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Vercel deploys the current `main` branch automatically after the first import. Local development continues to use SQLite by default and does not require sign-in.

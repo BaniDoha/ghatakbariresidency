@@ -38,10 +38,17 @@ async function json(path, options) {
   return { response, payload: await response.json() };
 }
 
-async function startServer() {
+async function startServer(requireAdmin = false) {
   const env = { ...process.env, PORT: String(port), LEDGER_DB_PATH: databasePath };
   delete env.TURSO_DATABASE_URL;
   delete env.TURSO_AUTH_TOKEN;
+  delete env.VERCEL;
+  delete env.LEDGER_ADMIN_PASSWORD;
+  delete env.LEDGER_SESSION_SECRET;
+  if (requireAdmin) {
+    env.LEDGER_ADMIN_PASSWORD = 'test-admin-password';
+    env.LEDGER_SESSION_SECRET = 'test-session-secret';
+  }
   const server = spawn(process.execPath, ['server/dbscript.js'], {
     cwd: root,
     env,
@@ -66,6 +73,11 @@ async function stopServer(server) {
 
 try {
   child = await startServer();
+
+  const localSession = await json('/api/auth');
+  if (!localSession.payload.authenticated || localSession.payload.required) {
+    throw new Error('Local development should not require admin sign-in by default.');
+  }
 
   const before = await json('/api/summary?year=2026');
   const testEntries = [
@@ -147,7 +159,41 @@ try {
   ) {
     throw new Error('Cleanup did not restore the test database balances.');
   }
-  console.log('API smoke test passed: credit, debit, ATM withdrawal, balances, CRUD, and restart persistence.');
+
+  await stopServer(child);
+  child = await startServer(true);
+  const protectedSession = await json('/api/auth');
+  const blockedList = await json('/api/transactions');
+  const wrongLogin = await json('/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'wrong-password' }),
+  });
+  if (!protectedSession.payload.required || !protectedSession.payload.configured || protectedSession.payload.authenticated) {
+    throw new Error('Protected mode did not require a sign-in.');
+  }
+  if (blockedList.response.status !== 401 || wrongLogin.response.status !== 401) {
+    throw new Error('Unauthenticated requests were not rejected.');
+  }
+
+  const login = await json('/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'test-admin-password' }),
+  });
+  const cookie = login.response.headers.get('set-cookie')?.split(';', 1)[0];
+  if (login.response.status !== 200 || !cookie || !login.response.headers.get('set-cookie').includes('HttpOnly')) {
+    throw new Error('Valid admin login did not create an HttpOnly session cookie.');
+  }
+  const authorizedList = await json('/api/transactions', { headers: { Cookie: cookie } });
+  if (!authorizedList.response.ok) throw new Error('The session cookie did not authorize ledger access.');
+
+  const logout = await json('/api/auth', { method: 'DELETE', headers: { Cookie: cookie } });
+  const loggedOutSession = await json('/api/auth');
+  if (!logout.response.ok || !logout.response.headers.get('set-cookie')?.includes('Max-Age=0') || loggedOutSession.payload.authenticated) {
+    throw new Error('Logout did not clear the browser session cookie.');
+  }
+  console.log('API smoke test passed: CRUD, persistence, balances, and admin session protection.');
 } finally {
   await stopServer(child);
   rmSync(testDirectory, { recursive: true, force: true });

@@ -32,6 +32,7 @@ button { cursor: pointer; }
 .site-nav-link:hover { color: #bd8f2f; }
 .site-nav-link.active { color: white; background: #102b56; box-shadow: inset 0 -3px #dfb753; }
 .enquire-button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 12px 19px; border-radius: 24px; color: #17345f; background: #e2ba62; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.sign-out-button { border: 0; cursor: pointer; }
 .enquire-button:hover { background: #d7aa4a; }
 .main-content { width: 100%; min-width: 0; }
 .eyebrow { margin: 0; color: #89928b; font-size: 10px; font-weight: 700; letter-spacing: 1.15px; }
@@ -141,6 +142,7 @@ h1 { margin-bottom: 6px; color: #28322c; font-family: 'DM Serif Display', Georgi
 .landing-action-icon.debit { color: var(--coral); background: var(--coral-pale); }
 .landing-action-icon.withdrawal { color: #536f86; background: #edf2f6; }
 .entry-panel { margin-bottom: 25px; padding: 19px 21px 16px; border: 1px solid #e3e8e1; border-radius: 7px; background: #fff; box-shadow: 0 3px 12px rgba(49, 64, 53, .025); }
+.admin-login { width: min(620px, 100%); margin: 20px auto; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 19px; }
 .panel-heading h2, .ledger-heading h2 { margin: 0; color: #303a33; font-size: 15px; font-weight: 700; }
 .panel-heading p { margin: 4px 0 0; color: #8a938c; font-size: 11px; }
