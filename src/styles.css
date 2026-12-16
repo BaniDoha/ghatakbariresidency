@@ -55,12 +55,53 @@ button { cursor: pointer; }
 .hero-photo { display: block; width: auto; height: auto; max-width: min(92%, 500px); max-height: calc(100% - 40px); margin: 0 30px 23px 0; border-radius: 20px; box-shadow: 0 18px 40px rgba(16,43,86,.22); }
 .hero-mascot { flex: 0 1 270px; min-width: 0; width: 270px; height: auto; margin: 0 -28px 8px 0; position: relative; z-index: 1; filter: drop-shadow(0 10px 10px rgba(16,43,86,.25)); }
 .contact-mascot { display: block; width: min(220px, 60%); height: auto; margin: 0 auto 16px; border-radius: 24px; }
-.welcome-marquee { overflow: hidden; border-bottom: 2px solid #dfb753; color: #f4d58a; background: #102b56; white-space: nowrap; }
-.welcome-marquee-track { display: flex; width: max-content; animation: welcome-scroll 30s linear infinite; }
 .welcome-marquee:hover .welcome-marquee-track { animation-play-state: paused; }
-.welcome-marquee-group { display: flex; flex-shrink: 0; }
-.welcome-marquee-group span { padding: 10px 0; font-family: Georgia, serif; font-size: clamp(18px, 2.2vw, 26px); font-style: italic; font-weight: 700; }
-.welcome-marquee-group b { margin: 0 28px; color: #fff; font-style: normal; font-weight: 400; }
+.welcome-marquee {
+  width: 100%;
+  overflow: hidden;
+  background: #102b56;
+  color: #f4d58a;
+  border-bottom: 2px solid #dfb753;
+  white-space: nowrap;
+}
+
+.welcome-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-mobile 15s linear infinite;
+  will-change: transform;
+}
+
+.welcome-marquee-group {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.welcome-marquee-group span {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 0;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.welcome-marquee-group b {
+  margin: 0 20px;
+  color: #fff;
+}
+
+@keyframes marquee-mobile {
+  0% {
+    transform: translate3d(0,0,0);
+  }
+
+  100% {
+    transform: translate3d(-50%,0,0);
+  }
+}
+
 @keyframes welcome-scroll { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
   .welcome-marquee-track { animation: none; }
@@ -332,6 +373,28 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
   75%      { transform: translateY(-8px) rotate(3deg); }
 }
 
+
+
 @media (prefers-reduced-motion: reduce) {
   .hero-mascot { animation: none; }
+}
+
+@media (max-width: 720px) {
+
+  .welcome-marquee-track {
+    animation: marquee-mobile 8s linear infinite;
+  }
+
+  .welcome-marquee-group span {
+    font-size: 15px;
+  }
+
+  .welcome-marquee-group b {
+    margin: 0 12px;
+  }
+
+  body {
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
 }
