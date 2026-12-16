@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, IndianRupee, Landmark, Pencil, Plus, Search, Trash2, UserPlus, Users } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, IndianRupee, Landmark, Pencil, Plus, Search, Trash2, UserCheck, UserPlus, Users } from 'lucide-react';
 import LandingPage from './LandingPage.jsx';
+import RegistrationForm from './RegistrationForm.jsx';
 
 const debitCategories = ['[MISC]', '[SWEEPER]', 'LIFT AMC'];
 const today = new Date().toISOString().slice(0, 10);
@@ -10,7 +11,7 @@ const payableAmount = (value) => Number.isFinite(Number(value)) ? Number(value) 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const screenFromHash = () => {
   const screen = window.location.hash.slice(1);
-  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents'].includes(screen) ? screen : 'home';
+  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents', 'report', 'approvals', 'account', 'register'].includes(screen) ? screen : 'home';
 };
 
 async function request(path, options) {
@@ -32,6 +33,7 @@ function App() {
   const [transactions, setTransactions] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
   const [residents, setResidents] = useState([]);
+  const [users, setUsers] = useState([]);
   const [summary, setSummary] = useState(emptySummary);
   const [residentForm, setResidentForm] = useState({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
   const [editingResidentId, setEditingResidentId] = useState(null);
@@ -41,6 +43,10 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [auth, setAuth] = useState({ checking: true, required: false, configured: false, authenticated: false });
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginMode, setLoginMode] = useState('resident');
+  const [authView, setAuthView] = useState('login');
+  const [loginDetails, setLoginDetails] = useState({ userId: '' });
+  const [approvalRoles, setApprovalRoles] = useState({});
 
   async function refresh() {
     const [rows, withdrawalRows, totals] = await Promise.all([
@@ -55,6 +61,10 @@ function App() {
 
   async function refreshResidents() {
     setResidents(await request('/api/residents'));
+  }
+
+  async function refreshUsers() {
+    setUsers(await request('/api/users'));
   }
 
   useEffect(() => {
@@ -75,7 +85,19 @@ function App() {
     if (auth.authenticated && type !== 'home') {
       refreshResidents().catch((loadError) => setError(loadError.message));
     }
-    if (auth.authenticated && type !== 'home' && type !== 'residents') {
+    if (auth.authenticated && auth.role === 'admin' && type === 'approvals') {
+      refreshUsers().catch((loadError) => setError(loadError.message));
+    }
+    if (auth.authenticated && auth.role === 'resident' && type === 'approvals') {
+      setType('report');
+      window.location.hash = 'report';
+    }
+    if (auth.authenticated && type === 'account') {
+      const nextType = auth.role === 'resident' ? 'report' : 'transactions';
+      setType(nextType);
+      window.location.hash = nextType;
+    }
+    if (auth.authenticated && type !== 'home' && type !== 'residents' && type !== 'approvals') {
       refresh().catch((loadError) => {
         if (loadError.status === 401) {
           setAuth((current) => ({ ...current, authenticated: false }));
@@ -121,15 +143,42 @@ function App() {
     setSaving(true);
     setError('');
     try {
+      const body = loginMode === 'admin'
+        ? { loginType: 'admin', password: loginPassword }
+        : { loginType: 'resident', userId: loginDetails.userId };
       const session = await request('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: loginPassword }),
+        body: JSON.stringify(body),
       });
       setAuth((current) => ({ ...current, ...session, checking: false }));
       setLoginPassword('');
+      const nextType = session.role === 'resident' ? 'report' : 'transactions';
+      setType(nextType);
+      window.location.hash = nextType;
     } catch (loginError) {
       setError(loginError.message);
+    } finally {
+      setSaving(false);
+    }
+
+  }
+
+  async function approveUser(userId) {
+    const role = approvalRoles[userId] || 'resident';
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await request(`/api/users/${encodeURIComponent(userId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      setNotice(`User ${userId} approved as ${role}.`);
+      await refreshUsers();
+    } catch (approvalError) {
+      setError(approvalError.message);
     } finally {
       setSaving(false);
     }
@@ -141,6 +190,7 @@ function App() {
       setAuth((current) => ({ ...current, authenticated: false }));
       setTransactions([]);
       setWithdrawals([]);
+      setUsers([]);
       setSummary(emptySummary);
       setError('');
     } catch (logoutError) {
@@ -299,12 +349,27 @@ function App() {
           <a className="site-nav-link" href="#gallery" onClick={(event) => navigateToSection(event, 'gallery')}>Gallery</a>
           <a className="site-nav-link" href="#location" onClick={(event) => navigateToSection(event, 'location')}>Location</a>
           <a className="site-nav-link" href="#contact" onClick={(event) => navigateToSection(event, 'contact')}>Contact Us</a>
-          <a className={`site-nav-link ${type !== 'home' ? 'active' : ''}`} href="#transactions" onClick={(event) => {
+          {auth.role === 'admin' && <>
+            <a className={`site-nav-link ${['transactions', 'credit', 'debit', 'withdrawal', 'residents'].includes(type) ? 'active' : ''}`} href="#transactions" onClick={(event) => {
+              event.preventDefault();
+              openScreen('transactions');
+            }}>Ledger</a>
+            <a className={`site-nav-link ${type === 'approvals' ? 'active' : ''}`} href="#approvals" onClick={(event) => {
+              event.preventDefault();
+              openScreen('approvals');
+            }}>Approvals</a>
+          </>}
+          {auth.role === 'resident' && <a className={`site-nav-link ${type === 'report' ? 'active' : ''}`} href="#report" onClick={(event) => {
             event.preventDefault();
-            openScreen('transactions');
-          }}>Ledger</a>
+            openScreen('report');
+          }}>Report</a>}
+          {!auth.authenticated && <a className={`site-nav-link ${['account', 'register'].includes(type) ? 'active' : ''}`} href="#register" onClick={(event) => {
+            event.preventDefault();
+            setAuthView('register');
+            openScreen('register');
+          }}>Register / Sign In</a>}
         </nav>
-        {auth.required && auth.authenticated && <button className="sign-out-button" type="button" onClick={signOut}>Sign out</button>}
+        {auth.authenticated && <button className="sign-out-button" type="button" onClick={signOut}>Sign out</button>}
       </header>
 
       {type === 'home' ? <LandingPage /> : (
@@ -313,15 +378,15 @@ function App() {
           <section className="page-heading">
             <div>
               <p className="eyebrow">REPORTING YEAR {reportingYear}</p>
-              <h1>{type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents'}</h1>
-              <p className="page-subtitle">{type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.'}</p>
+              <h1>{type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : type === 'residents' ? 'Residents' : type === 'report' ? 'Society report' : type === 'account' || type === 'register' ? 'Resident account' : 'User approvals'}</h1>
+              <p className="page-subtitle">{type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : type === 'residents' ? 'Register residents and maintain the society directory.' : type === 'report' ? 'View the society ledger for the selected reporting year.' : type === 'account' || type === 'register' ? 'Register for access or sign in with an approved account.' : 'Review registrations and assign user access.'}</p>
             </div>
             <div className="date-stamp"><span>REPORTING YEAR</span><label className="year-selector"><select aria-label="Reporting year" value={reportingYear} onChange={(event) => changeReportingYear(event.target.value)}><option value="2026">2026</option><option value="2027">2027</option></select></label></div>
           </section>
 
           {auth.authenticated ? (
             <>
-          {type !== 'residents' && <section className="summary-strip" aria-label="Current year totals">
+          {type !== 'residents' && type !== 'approvals' && <section className="summary-strip" aria-label="Current year totals">
             <div className="summary-item balance-summary"><span>NET BALANCE</span><strong>{money.format(summary.balance)}</strong><small>Cash plus bank balance</small></div>
             <div className="summary-item cash-summary"><span>CASH IN HAND</span><strong>{money.format(summary.cashBalance)}</strong><small>Cash credits less expenses, plus withdrawals</small></div>
             <div className="summary-item bank-summary"><span>BANK ACCOUNT</span><strong>{money.format(summary.bankBalance)}</strong><small>Online credits less expenses and withdrawals</small></div>
@@ -329,7 +394,64 @@ function App() {
             <div className="summary-item"><span>TOTAL DEBIT</span><strong>{money.format(summary.debits)}</strong><small>Recorded expenses</small></div>
           </section>}
 
-          {type === 'transactions' ? (
+          {type === 'report' ? (
+            <section className="ledger-section">
+              <div className="ledger-heading">
+                <div><h2>Ledger report</h2><span className="entry-count">{filteredTransactions.length} entries</span></div>
+                <label className="search-box"><Search size={16} /><input aria-label="Search report" placeholder="Search report" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Particulars</th><th>Type</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th></tr></thead>
+                  <tbody>
+                    {filteredTransactions.length ? filteredTransactions.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                        <td className="particular-cell">{entry.name}</td>
+                        <td><span className={`type-tag ${entry.type}`}>{entry.type === 'credit' ? 'Credit' : 'Debit'}</span></td>
+                        <td>{entry.paymentMode}</td>
+                        <td className="details-cell">{entry.details || '—'}</td>
+                        <td className={`amount-cell ${entry.type}`}>{entry.type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
+                      </tr>
+                    )) : <tr><td className="empty-state" colSpan="6"><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : 'No ledger entries for this year'}</strong><span>{search ? 'Try another search.' : 'Transactions for the selected year will appear here.'}</span></td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : type === 'approvals' ? (
+            <section className="ledger-section">
+              <div className="ledger-heading">
+                <div><h2>User registrations</h2><span className="entry-count">{users.length} users</span></div>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>User ID</th><th>Name</th><th>Mobile</th><th>Status</th><th>Role / Access</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    {users.length ? users.map((user) => (
+                      <tr key={user.id}>
+                        <td className="particular-cell">{user.userId}</td>
+                        <td>{user.name} {user.surname}</td>
+                        <td>{user.mobile}</td>
+                        <td><span className={`status-tag ${user.status}`}>{user.status}</span></td>
+                        <td>
+                          {user.status === 'pending' ? (
+                            <select className="role-select" value={approvalRoles[user.userId] || 'resident'} onChange={(event) => setApprovalRoles((current) => ({ ...current, [user.userId]: event.target.value }))}>
+                              <option value="resident">Resident / Report</option>
+                              <option value="admin">Admin / Ledger</option>
+                            </select>
+                          ) : `${user.role} / ${user.accessTab}`}
+                        </td>
+                        <td>
+                          {user.status === 'pending' && <button className="approve-button" type="button" disabled={saving} onClick={() => approveUser(user.userId)}><UserCheck size={15} />Approve</button>}
+                        </td>
+                      </tr>
+                    )) : <tr><td className="empty-state" colSpan="6"><div className="empty-icon"><Users size={20} /></div><strong>No registrations yet</strong><span>New resident registrations will appear here.</span></td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <p className="approval-feedback" role="status">{error ? <span className="error-message">{error}</span> : notice ? <span className="success-message"><Check size={14} />{notice}</span> : null}</p>
+            </section>
+          ) : type === 'transactions' ? (
             <section className="transactions-hub">
               <div className="transactions-hub-heading">
                 <p className="eyebrow">ADMIN MENU</p>
@@ -521,18 +643,40 @@ function App() {
           ) : (
             <section className="entry-panel admin-login">
               <div className="panel-heading">
-                <div><h2>Admin sign-in</h2><p>Sign in to view and manage society ledger records.</p></div>
+                <div><h2>{authView === 'login' ? 'Sign in' : 'Register as a resident'}</h2><p>{authView === 'login' ? 'Use your approved account or administrator credentials.' : 'Submit your details for administrator approval.'}</p></div>
               </div>
-              {auth.checking ? <p role="status">Checking admin access…</p> : !auth.configured ? (
-                <p className="error-message" role="alert">Admin access is not configured on the server. Set the required environment variables before using the ledger.</p>
+              {auth.checking ? <p role="status">Checking account access…</p> : authView === 'register' ? (
+                <RegistrationForm
+                  request={request}
+                  onBack={() => { setAuthView('login'); setError(''); setNotice(''); }}
+                  onRegistered={(userId) => {
+                    setNotice(`Registration submitted. Your user ID is ${userId}.`);
+                    setAuthView('login');
+                  }}
+                />
+              ) : !auth.configured ? (
+                <p className="error-message" role="alert">Sign-in is not configured on the server. Set the required administrator environment variables.</p>
               ) : (
-                <form onSubmit={signIn}>
-                  <label className="field"><span>Admin password</span><input type="password" autoComplete="current-password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required /></label>
-                  <div className="form-footer">
-                    <p className="form-feedback" role="status">{error ? <span className="error-message">{error}</span> : <span>Access is protected by a secure server session.</span>}</p>
-                    <button className="save-button" type="submit" disabled={saving}>{saving ? 'Signing in…' : 'Sign in'}</button>
+                <>
+                  <div className="login-mode-tabs" role="tablist" aria-label="Login type">
+                    <button type="button" className={loginMode === 'resident' ? 'chosen' : ''} onClick={() => setLoginMode('resident')}>Resident</button>
+                    <button type="button" className={loginMode === 'admin' ? 'chosen' : ''} onClick={() => setLoginMode('admin')}>Administrator</button>
                   </div>
-                </form>
+                  <form onSubmit={signIn}>
+                    {loginMode === 'admin' ? (
+                      <label className="field"><span>Admin password</span><input type="password" autoComplete="current-password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required /></label>
+                    ) : (
+                      <label className="field"><span>User ID</span><input value={loginDetails.userId} onChange={(event) => setLoginDetails({ userId: event.target.value })} placeholder="USR-..." autoCapitalize="characters" required /></label>
+                    )}
+                    <div className="form-footer">
+                      <p className="form-feedback" role="status">{error ? <span className="error-message">{error}</span> : notice ? <span className="success-message"><Check size={14} />{notice}</span> : <span>Access is protected by a secure server session.</span>}</p>
+                      <div className="form-actions">
+                        {loginMode === 'resident' && <button className="secondary-button" type="button" onClick={() => { setAuthView('register'); setError(''); setNotice(''); }}>Register</button>}
+                        <button className="save-button" type="submit" disabled={saving}>{saving ? 'Signing in…' : 'Sign in'}</button>
+                      </div>
+                    </div>
+                  </form>
+                </>
               )}
             </section>
           )}

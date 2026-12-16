@@ -44,6 +44,20 @@ export async function initializeDatabase() {
       bank_adjustment REAL NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_name TEXT NOT NULL,
+      surname TEXT NOT NULL,
+      mobile TEXT NOT NULL,
+      user_id TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL CHECK (role IN ('admin', 'resident')),
+      access_tab TEXT NOT NULL CHECK (access_tab IN ('Ledger', 'Report')),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      approved_at TEXT,
+      UNIQUE(mobile)
+    )`,
+    'CREATE INDEX IF NOT EXISTS users_status_idx ON users(status)',
   ]);
 
   const withdrawalColumns = await all('PRAGMA table_info(atm_withdrawals)');

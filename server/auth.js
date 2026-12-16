@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { get } from './db/connection.js';
 
-const cookieName = 'ghatakbari_admin';
+const cookieName = 'ghatakbari_session';
 const sessionDuration = 12 * 60 * 60;
 
 function authConfigured() {
@@ -13,9 +14,9 @@ function cookieValue(request) {
   return cookie?.slice(cookieName.length + 1) || '';
 }
 
-function signature(expiration) {
+function signature(expiration, payload) {
   return createHmac('sha256', process.env.LEDGER_SESSION_SECRET)
-    .update(expiration)
+    .update(`${expiration}.${payload}`)
     .digest('base64url');
 }
 
@@ -25,23 +26,51 @@ function constantTimeEqual(left, right) {
   return timingSafeEqual(leftHash, rightHash);
 }
 
-function validSession(request) {
+function sessionIdentity(request) {
   if (!authConfigured()) return false;
-  const [expiration, providedSignature] = cookieValue(request).split('.');
+  const [expiration, encodedPayload, providedSignature] = cookieValue(request).split('.');
   if (!/^\d+$/.test(expiration || '') || Number(expiration) <= Math.floor(Date.now() / 1000)) return false;
-  const expectedSignature = signature(expiration);
+  if (!encodedPayload || !providedSignature) return false;
+  const expectedSignature = signature(expiration, encodedPayload);
   const provided = Buffer.from(providedSignature || '');
   const expected = Buffer.from(expectedSignature);
-  return provided.length === expected.length && timingSafeEqual(provided, expected);
+  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) return false;
+  try {
+    const identity = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
+    if (!identity.userId || !['admin', 'resident'].includes(identity.role)) return false;
+    return identity;
+  } catch {
+    return false;
+  }
 }
 
-export function getAuthStatus(request) {
+export async function getAuthStatus(request) {
   const required = Boolean(process.env.VERCEL || process.env.LEDGER_ADMIN_PASSWORD || process.env.LEDGER_SESSION_SECRET);
   const configured = authConfigured();
+  if (!required) {
+    return { required, configured, authenticated: true, role: 'admin', userId: 'local-admin', name: 'Local administrator' };
+  }
+  const identity = sessionIdentity(request);
+  if (!configured || !identity) {
+    return { required, configured, authenticated: false, role: null, userId: null, name: null };
+  }
+  if (identity.role === 'admin') {
+    return { required, configured, authenticated: true, role: 'admin', userId: identity.userId, name: identity.name || 'Administrator' };
+  }
+  const user = await get(`
+    SELECT user_id AS userId, role, status, user_name AS name, surname
+    FROM users WHERE user_id = ? AND status = 'approved'
+  `, [identity.userId]);
+  if (!user || user.role !== identity.role) {
+    return { required, configured, authenticated: false, role: null, userId: null, name: null };
+  }
   return {
     required,
     configured,
-    authenticated: required ? configured && validSession(request) : true,
+    authenticated: true,
+    role: user.role,
+    userId: user.userId,
+    name: `${user.name} ${user.surname}`.trim(),
   };
 }
 
@@ -50,10 +79,11 @@ export function verifyAdminPassword(password) {
   return constantTimeEqual(password, process.env.LEDGER_ADMIN_PASSWORD);
 }
 
-export function createSessionCookie(request) {
+export function createSessionCookie(request, identity) {
   const expiration = String(Math.floor(Date.now() / 1000) + sessionDuration);
+  const payload = Buffer.from(JSON.stringify(identity), 'utf8').toString('base64url');
   const secure = process.env.VERCEL || request.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-  return `${cookieName}=${expiration}.${signature(expiration)}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${sessionDuration}${secure}`;
+  return `${cookieName}=${expiration}.${payload}.${signature(expiration, payload)}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${sessionDuration}${secure}`;
 }
 
 export function clearSessionCookie(request) {

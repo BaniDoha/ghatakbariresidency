@@ -275,6 +275,60 @@ try {
   const authorizedList = await json('/api/transactions', { headers: { Cookie: cookie } });
   if (!authorizedList.response.ok) throw new Error('The session cookie did not authorize ledger access.');
 
+  const registration = await json('/api/users/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Role', surname: 'Test', mobile: '9876543210' }),
+  });
+  if (registration.response.status !== 201 || !registration.payload.userId) {
+    throw new Error(`Resident registration failed: ${JSON.stringify(registration.payload)}`);
+  }
+  const pendingUsers = await json('/api/users', { headers: { Cookie: cookie } });
+  const pendingUser = pendingUsers.payload.find((user) => user.userId === registration.payload.userId);
+  if (!pendingUsers.response.ok || pendingUser?.status !== 'pending') {
+    throw new Error('Pending registration was not listed for admin approval.');
+  }
+  const pendingLogin = await json('/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      loginType: 'resident',
+      userId: registration.payload.userId,
+    }),
+  });
+  if (pendingLogin.response.status !== 403) {
+    throw new Error('Pending resident registration was allowed to sign in.');
+  }
+  const approval = await json(`/api/users/${encodeURIComponent(registration.payload.userId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ role: 'resident' }),
+  });
+  if (!approval.response.ok || !approval.payload.approved) {
+    throw new Error('Admin did not approve the resident registration.');
+  }
+  const residentLogin = await json('/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      loginType: 'resident',
+      userId: registration.payload.userId,
+    }),
+  });
+  const residentCookie = residentLogin.response.headers.get('set-cookie')?.split(';', 1)[0];
+  if (residentLogin.response.status !== 200 || !residentCookie || residentLogin.payload.role !== 'resident') {
+    throw new Error('Approved resident could not sign in.');
+  }
+  const residentReport = await json('/api/summary?year=2026', { headers: { Cookie: residentCookie } });
+  const residentLedgerWrite = await json('/api/transactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: residentCookie },
+    body: JSON.stringify({ type: 'credit', name: 'Resident write attempt', date: '2026-12-13', amount: 1, paymentMode: 'Cash' }),
+  });
+  if (!residentReport.response.ok || residentLedgerWrite.response.status !== 403) {
+    throw new Error('Resident role permissions were not enforced.');
+  }
+
   const logout = await json('/api/auth', { method: 'DELETE', headers: { Cookie: cookie } });
   const loggedOutSession = await json('/api/auth');
   if (!logout.response.ok || !logout.response.headers.get('set-cookie')?.includes('Max-Age=0') || loggedOutSession.payload.authenticated) {

@@ -173,6 +173,19 @@ h1 { margin-bottom: 6px; color: #28322c; font-family: 'DM Serif Display', Georgi
 .form-actions, .row-actions { display: flex; align-items: center; gap: 8px; }
 .secondary-button { height: 35px; padding: 0 13px; border: 1px solid #dfe5de; border-radius: 4px; color: #58645c; background: #fff; font-size: 11px; font-weight: 600; }
 .secondary-button:hover { border-color: #aeb9b0; background: #f8faf8; }
+.registration-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 15px; }
+.login-mode-tabs { display: flex; gap: 6px; margin-bottom: 18px; padding: 4px; border-radius: 7px; background: #f0f3ef; }
+.login-mode-tabs button { flex: 1; padding: 9px 12px; border: 0; border-radius: 5px; color: #6a756d; background: transparent; font-size: 11px; font-weight: 700; cursor: pointer; }
+.login-mode-tabs button.chosen { color: #fff; background: #17345f; }
+.status-tag { display: inline-block; padding: 4px 7px; border-radius: 3px; font-size: 9px; font-weight: 700; text-transform: capitalize; }
+.status-tag.pending { color: #8a641e; background: #fff4d6; }
+.status-tag.approved { color: #347455; background: #eaf4ed; }
+.status-tag.rejected { color: #a85747; background: #fbefeb; }
+.role-select { height: 31px; padding: 0 8px; border: 1px solid #dfe5de; border-radius: 4px; color: #38433b; background: #fff; font-size: 11px; }
+.approve-button { height: 29px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border: 0; border-radius: 4px; color: #fff; background: var(--green); font-size: 10px; font-weight: 700; }
+.approve-button:hover { background: var(--green-dark); }
+.approve-button:disabled { cursor: wait; opacity: .7; }
+.approval-feedback { min-height: 20px; margin: 12px 17px 0; font-size: 10px; }
 .edit-button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 4px; color: #66768a; background: transparent; }
 .edit-button:hover { color: #3e5978; background: #edf2f7; }
 .ledger-section { border: 1px solid #e3e8e1; border-radius: 7px; background: rgba(255,255,255,.85); }
@@ -280,6 +293,7 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
   .withdrawal-form-grid { grid-template-columns: 1fr 1fr; gap: 13px 10px; }
   .withdrawal-form-grid .field:last-child { grid-column: span 2; }
   .resident-form-grid { grid-template-columns: 1fr 1fr; gap: 13px 10px; }
+  .registration-grid { grid-template-columns: 1fr 1fr; gap: 13px 10px; }
   .details-field { grid-column: span 2; }
   .mode-field { grid-column: span 2; }
   .mode-options { max-width: 280px; }

@@ -1,4 +1,5 @@
 import { all, get, run } from './db/connection.js';
+import { randomBytes } from 'node:crypto';
 import { handleAuthRequest, requireAuthentication } from './auth-handler.js';
 import { readJson, sendJson } from './http-utils.js';
 
@@ -17,17 +18,104 @@ function isUniqueConstraintError(error) {
   return String(error.message || '').toLowerCase().includes('unique constraint');
 }
 
+function parseUser(value) {
+  const name = String(value.name || '').trim();
+  const surname = String(value.surname || '').trim();
+  const mobile = String(value.mobile || '').trim();
+  if (!name || !surname || !/^\d{10}$/.test(mobile)) return null;
+  return { name, surname, mobile };
+}
+
+function createUserId() {
+  return `USR-${randomBytes(4).toString('hex').toUpperCase()}`;
+}
+
+function requireRole(response, auth, roles) {
+  if (roles.includes(auth.role)) return true;
+  sendJson(response, 403, { error: 'You do not have access to this feature.' });
+  return false;
+}
+
 export async function handleApiRequest(request, response) {
   const url = new URL(request.url, 'http://localhost');
   if (url.pathname === '/api/auth') {
     await handleAuthRequest(request, response);
     return;
   }
+  if (url.pathname === '/api/users/register' && request.method === 'POST') {
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Request body must be valid JSON.' });
+      return;
+    }
+    const user = parseUser(body);
+    if (!user) {
+      sendJson(response, 400, { error: 'Enter a name, surname, and 10-digit mobile number.' });
+      return;
+    }
+    const userId = createUserId();
+    try {
+      await run(`
+        INSERT INTO users (user_name, surname, mobile, user_id, role, access_tab, status)
+        VALUES (?, ?, ?, ?, 'resident', 'Report', 'pending')
+      `, [user.name, user.surname, user.mobile, userId]);
+      sendJson(response, 201, {
+        userId,
+        status: 'pending',
+        message: 'Registration submitted. An administrator must approve it before login.',
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        sendJson(response, 409, { error: 'A user with this mobile number is already registered.' });
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
   if (!url.pathname.startsWith('/api/')) {
     sendJson(response, 404, { error: 'Not found.' });
     return;
   }
-  if (!requireAuthentication(request, response)) return;
+  const auth = await requireAuthentication(request, response);
+  if (!auth) return;
+
+  if (url.pathname === '/api/users' && request.method === 'GET') {
+    if (!requireRole(response, auth, ['admin'])) return;
+    const users = await all(`
+      SELECT id, user_name AS name, surname, mobile, user_id AS userId,
+        role, access_tab AS accessTab, status, created_at AS createdAt, approved_at AS approvedAt
+      FROM users ORDER BY status = 'pending' DESC, created_at DESC
+    `);
+    sendJson(response, 200, users);
+    return;
+  }
+
+  const userId = url.pathname.match(/^\/api\/users\/([^/]+)$/)?.[1];
+  if (userId && url.pathname.startsWith('/api/users/') && request.method === 'PUT') {
+    if (!requireRole(response, auth, ['admin'])) return;
+    let body;
+    try {
+      body = await readJson(request);
+    } catch {
+      sendJson(response, 400, { error: 'Request body must be valid JSON.' });
+      return;
+    }
+    const role = body.role === 'admin' ? 'admin' : body.role === 'resident' ? 'resident' : '';
+    if (!role) {
+      sendJson(response, 400, { error: 'Select a valid role.' });
+      return;
+    }
+    const result = await run(`
+      UPDATE users
+      SET role = ?, access_tab = ?, status = 'approved', approved_at = CURRENT_TIMESTAMP
+      WHERE user_id = ? AND status = 'pending'
+    `, [role, role === 'admin' ? 'Ledger' : 'Report', userId]);
+    sendJson(response, result.changes ? 200 : 404, { approved: Boolean(result.changes) });
+    return;
+  }
 
   if (url.pathname === '/api/transactions' && request.method === 'GET') {
     const year = url.searchParams.get('year');
@@ -54,6 +142,7 @@ export async function handleApiRequest(request, response) {
   }
 
   if (url.pathname === '/api/residents' && request.method === 'GET') {
+    if (!requireRole(response, auth, ['admin'])) return;
     const residents = await all(`
       SELECT id, name, flat_number AS flatNumber, phone, email,
         COALESCE(payable_amount, 0) AS payableAmount
@@ -111,6 +200,7 @@ export async function handleApiRequest(request, response) {
   }
 
   if (url.pathname === '/api/withdrawals' && request.method === 'POST') {
+    if (!requireRole(response, auth, ['admin'])) return;
     let entry;
     try {
       entry = await readJson(request);
@@ -134,6 +224,7 @@ export async function handleApiRequest(request, response) {
   }
 
   if (url.pathname === '/api/residents' && ['POST', 'PUT'].includes(request.method)) {
+    if (!requireRole(response, auth, ['admin'])) return;
     let resident;
     try {
       resident = await readJson(request);
@@ -177,6 +268,7 @@ export async function handleApiRequest(request, response) {
   }
 
   if (url.pathname === '/api/transactions' && request.method === 'POST') {
+    if (!requireRole(response, auth, ['admin'])) return;
     let entry;
     try {
       entry = await readJson(request);
@@ -204,6 +296,7 @@ export async function handleApiRequest(request, response) {
 
   const transactionId = url.pathname.match(/^\/api\/transactions\/(\d+)$/)?.[1] || url.searchParams.get('id');
   if (url.pathname.startsWith('/api/transactions') && request.method === 'DELETE' && transactionId && /^\d+$/.test(transactionId)) {
+    if (!requireRole(response, auth, ['admin'])) return;
     const result = await run('DELETE FROM transactions WHERE id = ?', [Number(transactionId)]);
     sendJson(response, result.changes ? 200 : 404, { deleted: Boolean(result.changes) });
     return;
@@ -211,6 +304,7 @@ export async function handleApiRequest(request, response) {
 
   const withdrawalId = url.pathname.match(/^\/api\/withdrawals\/(\d+)$/)?.[1] || url.searchParams.get('id');
   if (url.pathname.startsWith('/api/withdrawals') && request.method === 'DELETE' && withdrawalId && /^\d+$/.test(withdrawalId)) {
+    if (!requireRole(response, auth, ['admin'])) return;
     const result = await run('DELETE FROM atm_withdrawals WHERE id = ?', [Number(withdrawalId)]);
     sendJson(response, result.changes ? 200 : 404, { deleted: Boolean(result.changes) });
     return;
@@ -218,6 +312,7 @@ export async function handleApiRequest(request, response) {
 
   const residentId = url.pathname.match(/^\/api\/residents\/(\d+)$/)?.[1] || url.searchParams.get('id');
   if (url.pathname.startsWith('/api/residents') && request.method === 'DELETE' && residentId && /^\d+$/.test(residentId)) {
+    if (!requireRole(response, auth, ['admin'])) return;
     const result = await run('DELETE FROM residents WHERE id = ?', [Number(residentId)]);
     sendJson(response, result.changes ? 200 : 404, { deleted: Boolean(result.changes) });
     return;

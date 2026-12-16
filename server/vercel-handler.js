@@ -1,5 +1,4 @@
 import { handleApiRequest } from './api-handler.js';
-import { requireAuthentication } from './auth-handler.js';
 import { initializeDatabase } from './db/init.js';
 import { sendJson } from './http-utils.js';
 
@@ -7,9 +6,6 @@ export function createVercelHandler({ useDatabase = true } = {}) {
   let initialization;
   return async function vercelHandler(request, response) {
     try {
-      if (new URL(request.url, 'http://localhost').pathname !== '/api/auth' && !requireAuthentication(request, response)) {
-        return;
-      }
       if (useDatabase) {
         if (!initialization) {
           initialization = initializeDatabase().catch((error) => {

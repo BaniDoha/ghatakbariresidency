@@ -56,7 +56,9 @@ Add these server-side environment variables in Vercel Project Settings:
 - `LEDGER_ADMIN_PASSWORD`
 - `LEDGER_SESSION_SECRET`
 
-Use a newly rotated Turso token, a strong admin password, and a random session secret. Keep all four values out of Git and do not prefix them with `VITE_`. The Admin link prompts for the password; the server issues an HttpOnly session cookie. The Vercel API refuses to use local SQLite or serve ledger data if the remote database or authentication settings are missing.
+Use a newly rotated Turso token, a strong admin password, and a random session secret. Keep all four values out of Git and do not prefix them with `VITE_`. The administrator login prompts for the password; the server issues an HttpOnly session cookie. The Vercel API refuses to use local SQLite or serve ledger data if the remote database or authentication settings are missing.
+
+Residents can register with their name, surname, and mobile number. Registration creates a pending account and a generated user ID; an administrator approves it from the **Approvals** screen and assigns either the `resident` or `admin` role. Residents can sign in with their user ID, name, surname, and mobile number and see the **Report** menu. Administrators see the **Ledger** and **Approvals** menus.
 
 Set Vercel's Node.js version to 22.x or newer. Generate a session secret locally with:
 
