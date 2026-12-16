@@ -1,5 +1,8 @@
 import { ArrowRight, Car, Home, Leaf, MapPin, ShieldCheck } from 'lucide-react';
 
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2950657061644791"
+     crossorigin="anonymous"></script>
+     
 const features = [
   { icon: Home, title: 'Modern living spaces', description: 'Thoughtfully planned homes for everyday comfort.' },
   { icon: Leaf, title: 'Green environment', description: 'A calmer community with room to unwind.' },

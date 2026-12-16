@@ -13,6 +13,9 @@ const screenFromHash = () => {
   return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents'].includes(screen) ? screen : 'home';
 };
 
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2950657061644791"
+     crossorigin="anonymous"></script>
+     
 async function request(path, options) {
   const response = await fetch(path, { credentials: 'same-origin', ...options });
   const payload = await response.json();
