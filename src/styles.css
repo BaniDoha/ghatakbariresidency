@@ -404,42 +404,35 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
 .sticky-top { position: sticky; top: 0; z-index: 20; }
 .sticky-top .site-header { position: static; }
 
-/* Designer credit: PowerPoint-style Float In (lead text) and Fly In (name), looping */
-.credit-marquee { overflow: hidden; background: #102b56; color: #c9d4e6; border-top: 2px solid #dfb753; font-size: 11px; letter-spacing: .04em; }
-.credit-stage { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; white-space: nowrap; }
-.credit-lead { animation: credit-float-in 8s ease-out infinite; }
-.credit-name { font-family: Georgia, serif; font-style: italic; font-size: 13px; color: #f4d58a; animation: credit-fly-in 8s cubic-bezier(.2,.8,.25,1) infinite; }
-.credit-star { color: #dfb753; font-style: normal; animation: credit-star-float 8s ease-in-out infinite; }
-.credit-star.right { animation-delay: .25s; }
+/* Designer credit: scrolling marquee whose items Float In (lead text) and Fly In (name) in a staggered loop */
+.credit-marquee { overflow: hidden; background: #102b56; color: #c9d4e6; border-top: 2px solid #dfb753; white-space: nowrap; font-size: 11px; letter-spacing: .04em; }
+.credit-marquee:hover .credit-marquee-track { animation-play-state: paused; }
+.credit-marquee-track { display: flex; width: max-content; animation: marquee-mobile 32s linear infinite; will-change: transform; }
+.credit-marquee-group { display: flex; flex-shrink: 0; }
+.credit-item { display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; --d: calc(var(--i) * -2s); }
+.credit-lead { animation: credit-float-in 8s ease-out var(--d) infinite; }
+.credit-name { font-family: Georgia, serif; font-style: italic; font-size: 13px; background: linear-gradient(90deg, #f4d58a 0%, #fff 50%, #f4d58a 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: credit-fly-in 8s cubic-bezier(.2,.8,.25,1) var(--d) infinite, credit-shimmer 3s linear infinite; }
+.credit-star { margin: 0 24px 0 18px; color: #dfb753; font-style: normal; animation: credit-star-float 8s ease-in-out var(--d) infinite; }
 .credit-marquee.slim { border-top: 0; border-bottom: 1px solid #dfb753; font-size: 9px; }
-.credit-marquee.slim .credit-stage { padding: 4px 12px; }
+.credit-marquee.slim .credit-item { padding: 3px 0; }
 .credit-marquee.slim .credit-name { font-size: 10px; }
+.credit-marquee.slim .credit-star { margin: 0 18px 0 12px; }
 @keyframes credit-float-in {
-  0% { opacity: 0; transform: translateY(16px); }
-  12%, 86% { opacity: 1; transform: translateY(0); }
-  96%, 100% { opacity: 0; transform: translateY(-10px); }
+  0% { opacity: 0; transform: translateY(14px); }
+  14%, 80% { opacity: 1; transform: translateY(0); }
+  94%, 100% { opacity: 0; transform: translateY(-9px); }
 }
 @keyframes credit-fly-in {
-  0%, 6% { opacity: 0; transform: translateX(min(70vw, 520px)); }
-  22% { opacity: 1; transform: translateX(-6px); }
-  28%, 86% { opacity: 1; transform: translateX(0); }
-  96%, 100% { opacity: 0; transform: translateX(max(-70vw, -520px)); }
+  0%, 4% { opacity: 0; transform: translateX(90px); }
+  20% { opacity: 1; transform: translateX(-5px); }
+  26%, 80% { opacity: 1; transform: translateX(0); }
+  94%, 100% { opacity: 0; transform: translateX(-70px); }
 }
 @keyframes credit-star-float {
-  0%, 10% { opacity: 0; transform: translateY(10px) scale(.6); }
-  25%, 86% { opacity: 1; transform: translateY(0) scale(1); }
-  45% { transform: translateY(-2px) scale(1.15); }
-  96%, 100% { opacity: 0; transform: translateY(-8px) scale(.6); }
+  0%, 8% { opacity: 0; transform: translateY(9px) scale(.6); }
+  26%, 80% { opacity: 1; transform: translateY(0) scale(1); }
+  44% { transform: translateY(-2px) scale(1.15); }
+  94%, 100% { opacity: 0; transform: translateY(-7px) scale(.6); }
 }
-@media (max-width: 480px) { .credit-stage { gap: 5px; padding-left: 6px; padding-right: 6px; } .credit-marquee { font-size: 10px; } .credit-name { font-size: 12px; } .credit-star { display: none; } }
-
-/* Top strip: continuously scrolling marquee with a shimmering name */
-.credit-marquee.slim { white-space: nowrap; }
-.credit-marquee.slim:hover .credit-marquee-track { animation-play-state: paused; }
-.credit-marquee-track { display: flex; width: max-content; animation: marquee-mobile 30s linear infinite; will-change: transform; }
-.credit-marquee-group { display: flex; flex-shrink: 0; }
-.credit-marquee-group span { display: inline-flex; align-items: center; padding: 3px 0; }
-.credit-marquee-group strong { margin-left: 5px; font-family: Georgia, serif; font-style: italic; font-size: 10px; background: linear-gradient(90deg, #f4d58a 0%, #fff 50%, #f4d58a 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: credit-shimmer 3s linear infinite; }
-.credit-marquee-group i { margin: 0 20px; color: #dfb753; font-style: normal; }
 @keyframes credit-shimmer { to { background-position: -200% 0; } }
-@media (max-width: 700px) { .credit-marquee-track { animation-duration: 14s; } }
+@media (max-width: 700px) { .credit-marquee-track { animation-duration: 20s; } .credit-marquee.slim .credit-marquee-track { animation-duration: 15s; } }
