@@ -44,7 +44,7 @@ const reportScreens = {
 };
 const screenFromHash = () => {
   const screen = window.location.hash.slice(1);
-  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents', 'reports', ...Object.keys(reportScreens)].includes(screen) ? screen : 'home';
+  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents', 'reports', 'report-pending', ...Object.keys(reportScreens)].includes(screen) ? screen : 'home';
 };
 
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2950657061644791"
@@ -71,6 +71,7 @@ function App() {
   const [residents, setResidents] = useState([]);
   const [summary, setSummary] = useState(emptySummary);
   const [report, setReport] = useState(null);
+  const [pendingMonth, setPendingMonth] = useState(new Date().getMonth() + 1);
   const [residentForm, setResidentForm] = useState({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
   const [editingResidentId, setEditingResidentId] = useState(null);
   const [search, setSearch] = useState('');
@@ -321,9 +322,26 @@ function App() {
   }
 
   const reportConfig = reportScreens[type];
-  const isReportScreen = type === 'reports' || Boolean(reportConfig);
-  const pageTitle = reportConfig ? reportConfig.title : type === 'reports' ? 'Reports' : type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents';
-  const pageSubtitle = reportConfig ? reportConfig.subtitle : type === 'reports' ? 'Month-wise cash, bank and collection reports.' : type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.';
+  const isReportScreen = type === 'reports' || type === 'report-pending' || Boolean(reportConfig);
+  const pendingDueDate = `${reportingYear}-${String(pendingMonth).padStart(2, '0')}-10`;
+  const pendingOverdue = today > pendingDueDate;
+  const pendingRows = type === 'report-pending'
+    ? residents.map((resident) => {
+      const flatTag = `(${resident.flatNumber})`.toLowerCase();
+      const paid = transactions
+        .filter((entry) => entry.type === 'credit' && Number(entry.date.slice(5, 7)) === pendingMonth)
+        .filter((entry) => {
+          const name = entry.name.trim().toLowerCase();
+          return name.includes(flatTag) || name === resident.name.trim().toLowerCase();
+        })
+        .reduce((total, entry) => total + Number(entry.amount), 0);
+      const due = payableAmount(resident.payableAmount);
+      return { resident, due, paid, pending: Math.max(due - paid, 0) };
+    }).filter((row) => row.due > 0 && row.pending > 0)
+    : [];
+  const pendingTotal = pendingRows.reduce((total, row) => total + row.pending, 0);
+  const pageTitle = type === 'report-pending' ? 'Pending maintenance' : reportConfig ? reportConfig.title : type === 'reports' ? 'Reports' : type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents';
+  const pageSubtitle = type === 'report-pending' ? 'Residents who have not paid their maintenance for the month (due by the 10th).' : reportConfig ? reportConfig.subtitle : type === 'reports' ? 'Month-wise cash, bank and collection reports.' : type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.';
   const filteredTransactions = type === 'withdrawal'
     ? withdrawals
       .filter((entry) => `${entry.date} ${entry.withdrawnBy} ATM withdrawal`.toLowerCase().includes(search.toLowerCase()))
@@ -412,7 +430,42 @@ function App() {
                   <span className="landing-action-icon debit"><IndianRupee size={18} /></span>
                   <span><strong>Cash collection</strong><small>Month-wise cash receipts</small></span>
                 </button>
+                <button className="landing-action" type="button" onClick={() => openScreen('report-pending')}>
+                  <span className="landing-action-icon debit"><Users size={18} /></span>
+                  <span><strong>Pending maintenance</strong><small>Residents who have not paid by the 10th</small></span>
+                </button>
               </div>
+            </section>
+          ) : type === 'report-pending' ? (
+            <section className="ledger-section">
+              <div className="ledger-heading">
+                <div><h2>Pending for {monthNames[pendingMonth - 1]} {reportingYear}</h2><span className="entry-count">{pendingRows.length} {pendingRows.length === 1 ? 'resident' : 'residents'}</span></div>
+                <div className="form-actions">
+                  <label className="year-selector"><select aria-label="Month" value={pendingMonth} onChange={(event) => setPendingMonth(Number(event.target.value))}>{monthNames.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></label>
+                  <button className="secondary-button" type="button" onClick={() => openScreen('reports')}><BarChart3 size={15} /> All reports</button>
+                </div>
+              </div>
+              {error && <p className="error-message" role="alert">{error}</p>}
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Flat</th><th>Resident name</th><th>Phone</th><th>Status</th><th className="amount-cell">Payable</th><th className="amount-cell">Paid</th><th className="amount-cell">Pending</th></tr></thead>
+                  <tbody>
+                    {pendingRows.length ? pendingRows.map(({ resident, due, paid, pending }) => (
+                      <tr key={resident.id}>
+                        <td className="particular-cell">{resident.flatNumber}</td>
+                        <td>{resident.name}</td>
+                        <td>{resident.phone}</td>
+                        <td><span className={`type-tag ${pendingOverdue ? 'debit' : 'credit'}`}>{pendingOverdue ? (paid > 0 ? 'Partly paid · overdue' : 'Overdue') : (paid > 0 ? 'Partly paid' : 'Due by 10th')}</span></td>
+                        <td className="amount-cell">{money.format(due)}</td>
+                        <td className="amount-cell">{money.format(paid)}</td>
+                        <td className="amount-cell debit">{money.format(pending)}</td>
+                      </tr>
+                    )) : <tr><td className="empty-state" colSpan="7"><div className="empty-icon"><Check size={20} /></div><strong>{residents.length ? 'No pending maintenance' : 'No residents registered yet'}</strong><span>{residents.length ? `Every resident with a payable amount has paid for ${monthNames[pendingMonth - 1]}.` : 'Register residents to track maintenance.'}</span></td></tr>}
+                  </tbody>
+                  {pendingRows.length > 0 && <tfoot><tr><td colSpan="6" className="particular-cell">Total pending</td><td className="amount-cell debit">{money.format(pendingTotal)}</td></tr></tfoot>}
+                </table>
+              </div>
+              <div className="table-footnote"><span>A resident counts as paid when a credit entry in the month names them or their flat, e.g. “Name (3B)”. Residents with a payable amount of 0 are skipped.</span></div>
             </section>
           ) : reportConfig ? (
             <section className="ledger-section">
