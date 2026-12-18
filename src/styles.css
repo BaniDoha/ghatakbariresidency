@@ -407,8 +407,8 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
 /* Designer credit: scrolling marquee whose items Float In (lead text) and Fly In (name) in a staggered loop */
 .credit-marquee { overflow: hidden; background: linear-gradient(180deg, #0b1630 0%, #070d1f 100%); color: #fff; border-top: 3px solid #4a67e8; white-space: nowrap; font-size: 12px; letter-spacing: 0; }
 .credit-marquee:hover .credit-marquee-track { animation-play-state: paused; }
-.credit-marquee-track { display: flex; width: max-content; animation: marquee-mobile 11.5s linear infinite; will-change: transform; }
-.credit-marquee.slim .credit-marquee-track { animation-duration: 10s; }
+.credit-marquee-track { display: flex; width: max-content; animation: marquee-mobile 20s linear infinite; will-change: transform; }
+.credit-marquee.slim .credit-marquee-track { animation-duration: 17s; }
 .credit-marquee-group { display: flex; flex-shrink: 0; }
 .credit-item { display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; --d: calc(var(--i) * -2s); }
 .credit-lead { animation: credit-float-in 8s ease-out var(--d) infinite; }
@@ -436,4 +436,4 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
   94%, 100% { opacity: 0; transform: translateY(-7px) scale(.6); }
 }
 @keyframes credit-shimmer { to { background-position: -200% 0; } }
-@media (max-width: 720px) { .credit-marquee-track { animation-duration: 7.6s; } .credit-marquee.slim .credit-marquee-track { animation-duration: 6.7s; } }
+@media (max-width: 720px) { .credit-marquee-track { animation-duration: 13s; } .credit-marquee.slim .credit-marquee-track { animation-duration: 11s; } }
