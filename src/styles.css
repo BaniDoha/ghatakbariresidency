@@ -409,3 +409,8 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
 .credit-marquee-group strong { margin-left: 5px; color: #f4d58a; font-family: Georgia, serif; font-style: italic; font-size: 12px; }
 .credit-marquee-group i { margin: 0 26px; color: #dfb753; font-style: normal; }
 @media (prefers-reduced-motion: reduce) { .credit-marquee-track { animation: none; } }
+
+.credit-marquee.slim { border-top: 0; border-bottom: 1px solid #dfb753; font-size: 9px; }
+.credit-marquee.slim .credit-marquee-group span { padding: 3px 0; }
+.credit-marquee.slim .credit-marquee-group strong { font-size: 10px; }
+.credit-marquee.slim .credit-marquee-group i { margin: 0 20px; }

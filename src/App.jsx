@@ -62,6 +62,22 @@ async function request(path, options) {
   return payload;
 }
 
+function CreditMarquee({ slim = false }) {
+  return (
+    <div className={`credit-marquee${slim ? ' slim' : ''}`} role={slim ? undefined : 'contentinfo'} aria-hidden={slim || undefined}>
+      <div className="credit-marquee-track">
+        {[0, 1].map((group) => (
+          <div className="credit-marquee-group" key={group}>
+            {Array.from({ length: 4 }, (_, index) => (
+              <span key={index}>Designed &amp; developed by <strong>{designCredit}</strong><i>✦</i></span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [type, setType] = useState(screenFromHash);
   const [reportingYear, setReportingYear] = useState(2026);
@@ -362,6 +378,8 @@ function App() {
 
   return (
     <div className="app-shell">
+      <CreditMarquee slim />
+
       <header className="site-header">
         <a className="site-brand" href="#home" onClick={(event) => navigateToSection(event, 'home')}>
           <span className="site-brand-mark"><Landmark size={27} strokeWidth={1.7} /></span>
@@ -703,17 +721,7 @@ function App() {
       </main>
       )}
 
-      <div className="credit-marquee" role="contentinfo">
-        <div className="credit-marquee-track">
-          {[0, 1].map((group) => (
-            <div className="credit-marquee-group" key={group} aria-hidden={group === 1}>
-              {Array.from({ length: 4 }, (_, index) => (
-                <span key={index}>Designed &amp; developed by <strong>{designCredit}</strong><i>✦</i></span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+      <CreditMarquee />
     </div>
   );
 }
