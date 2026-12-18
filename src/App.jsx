@@ -573,17 +573,17 @@ function App() {
                   <label className="search-box"><Search size={16} /><input aria-label="Search residents" placeholder="Search residents" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
                 </div>
                 <div className="table-wrap">
-                  <table>
+                  <table className="entry-table">
                     <thead><tr><th>Flat</th><th>Resident name</th><th>Phone</th><th>Email</th><th className="amount-cell">Payable amount</th><th><span className="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                       {filteredResidents.length ? filteredResidents.map((resident) => (
                         <tr key={resident.id}>
-                          <td className="particular-cell">{resident.flatNumber}</td>
-                          <td>{resident.name}</td>
-                          <td>{resident.phone}</td>
-                          <td>{resident.email || '—'}</td>
-                          <td className="amount-cell">{money.format(payableAmount(resident.payableAmount))}</td>
-                          <td>
+                          <td className="particular-cell" data-label="Flat">{resident.flatNumber}</td>
+                          <td data-label="Resident">{resident.name}</td>
+                          <td data-label="Phone">{resident.phone}</td>
+                          <td data-label="Email">{resident.email || '—'}</td>
+                          <td className="amount-cell" data-label="Payable">{money.format(payableAmount(resident.payableAmount))}</td>
+                          <td className="action-cell">
                             <div className="row-actions">
                               <button className="edit-button" type="button" title="Edit resident" onClick={() => editResident(resident)}><Pencil size={15} /></button>
                               <button className="delete-button" type="button" title="Delete resident" onClick={() => removeResident(resident.id)}><Trash2 size={15} /></button>
@@ -655,16 +655,16 @@ function App() {
                         <span className={`month-panel-total ${type}`}>{money.format(monthTotal)}<ChevronDown size={17} /></span>
                       </summary>
                       <div className="table-wrap">
-                        <table>
+                        <table className="entry-table">
                           <thead><tr><th>Date</th><th>Particulars</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th><th><span className="sr-only">Actions</span></th></tr></thead>
                           <tbody>{entries.map((entry) => (
                             <tr key={entry.id}>
-                              <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
-                              <td className="particular-cell">{entry.name}</td>
-                              <td>{entry.paymentMode}</td>
-                              <td className="details-cell">{entry.details || '—'}</td>
-                              <td className={`amount-cell ${type}`}>{type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
-                              <td><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
+                              <td className="date-cell" data-label="Date">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                              <td className="particular-cell" data-label="Particulars">{entry.name}</td>
+                              <td data-label="Method">{entry.paymentMode}</td>
+                              <td className="details-cell" data-label="Details">{entry.details || '—'}</td>
+                              <td className={`amount-cell ${type}`} data-label="Amount">{type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
+                              <td className="action-cell"><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
                             </tr>
                           ))}</tbody>
                         </table>
