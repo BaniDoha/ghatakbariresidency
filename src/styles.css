@@ -408,7 +408,6 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
 .credit-marquee-group span { display: inline-flex; align-items: center; padding: 8px 0; }
 .credit-marquee-group strong { margin-left: 5px; color: #f4d58a; font-family: Georgia, serif; font-style: italic; font-size: 12px; }
 .credit-marquee-group i { margin: 0 26px; color: #dfb753; font-style: normal; }
-@media (prefers-reduced-motion: reduce) { .credit-marquee-track { animation: none; } }
 
 .credit-marquee.slim { border-top: 0; border-bottom: 1px solid #dfb753; font-size: 9px; }
 .credit-marquee.slim .credit-marquee-group span { padding: 3px 0; }
@@ -417,3 +416,7 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
 
 .sticky-top { position: sticky; top: 0; z-index: 20; }
 .sticky-top .site-header { position: static; }
+
+.credit-marquee-group strong { background: linear-gradient(90deg, #f4d58a 0%, #fff 50%, #f4d58a 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: credit-shimmer 3s linear infinite; }
+@keyframes credit-shimmer { to { background-position: -200% 0; } }
+@media (max-width: 700px) { .credit-marquee-track { animation-duration: 18s; } .credit-marquee.slim .credit-marquee-track { animation-duration: 14s; } }
