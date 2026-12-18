@@ -401,22 +401,34 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
 tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf8; }
 .month-panel-total.debit { color: #a65c4c; }
 
-.credit-marquee { overflow: hidden; background: #102b56; color: #c9d4e6; border-top: 2px solid #dfb753; white-space: nowrap; font-size: 11px; letter-spacing: .04em; }
-.credit-marquee:hover .credit-marquee-track { animation-play-state: paused; }
-.credit-marquee-track { display: flex; width: max-content; animation: marquee-mobile 30s linear infinite; will-change: transform; }
-.credit-marquee-group { display: flex; flex-shrink: 0; }
-.credit-marquee-group span { display: inline-flex; align-items: center; padding: 8px 0; }
-.credit-marquee-group strong { margin-left: 5px; color: #f4d58a; font-family: Georgia, serif; font-style: italic; font-size: 12px; }
-.credit-marquee-group i { margin: 0 26px; color: #dfb753; font-style: normal; }
-
-.credit-marquee.slim { border-top: 0; border-bottom: 1px solid #dfb753; font-size: 9px; }
-.credit-marquee.slim .credit-marquee-group span { padding: 3px 0; }
-.credit-marquee.slim .credit-marquee-group strong { font-size: 10px; }
-.credit-marquee.slim .credit-marquee-group i { margin: 0 20px; }
-
 .sticky-top { position: sticky; top: 0; z-index: 20; }
 .sticky-top .site-header { position: static; }
 
-.credit-marquee-group strong { background: linear-gradient(90deg, #f4d58a 0%, #fff 50%, #f4d58a 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: credit-shimmer 3s linear infinite; }
-@keyframes credit-shimmer { to { background-position: -200% 0; } }
-@media (max-width: 700px) { .credit-marquee-track { animation-duration: 18s; } .credit-marquee.slim .credit-marquee-track { animation-duration: 14s; } }
+/* Designer credit: PowerPoint-style Float In (lead text) and Fly In (name), looping */
+.credit-marquee { overflow: hidden; background: #102b56; color: #c9d4e6; border-top: 2px solid #dfb753; font-size: 11px; letter-spacing: .04em; }
+.credit-stage { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; white-space: nowrap; }
+.credit-lead { animation: credit-float-in 8s ease-out infinite; }
+.credit-name { font-family: Georgia, serif; font-style: italic; font-size: 13px; color: #f4d58a; animation: credit-fly-in 8s cubic-bezier(.2,.8,.25,1) infinite; }
+.credit-star { color: #dfb753; font-style: normal; animation: credit-star-float 8s ease-in-out infinite; }
+.credit-star.right { animation-delay: .25s; }
+.credit-marquee.slim { border-top: 0; border-bottom: 1px solid #dfb753; font-size: 9px; }
+.credit-marquee.slim .credit-stage { padding: 4px 12px; }
+.credit-marquee.slim .credit-name { font-size: 10px; }
+@keyframes credit-float-in {
+  0% { opacity: 0; transform: translateY(16px); }
+  12%, 86% { opacity: 1; transform: translateY(0); }
+  96%, 100% { opacity: 0; transform: translateY(-10px); }
+}
+@keyframes credit-fly-in {
+  0%, 6% { opacity: 0; transform: translateX(min(70vw, 520px)); }
+  22% { opacity: 1; transform: translateX(-6px); }
+  28%, 86% { opacity: 1; transform: translateX(0); }
+  96%, 100% { opacity: 0; transform: translateX(max(-70vw, -520px)); }
+}
+@keyframes credit-star-float {
+  0%, 10% { opacity: 0; transform: translateY(10px) scale(.6); }
+  25%, 86% { opacity: 1; transform: translateY(0) scale(1); }
+  45% { transform: translateY(-2px) scale(1.15); }
+  96%, 100% { opacity: 0; transform: translateY(-8px) scale(.6); }
+}
+@media (max-width: 480px) { .credit-stage { gap: 5px; padding-left: 6px; padding-right: 6px; } .credit-marquee { font-size: 10px; } .credit-name { font-size: 12px; } .credit-star { display: none; } }
