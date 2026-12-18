@@ -334,7 +334,7 @@ function App() {
   const filteredResidents = residents.filter((resident) =>
     `${resident.name} ${resident.flatNumber} ${resident.phone} ${resident.email} ${resident.payableAmount}`.toLowerCase().includes(search.toLowerCase()),
   );
-  const creditGroups = type === 'credit'
+  const creditGroups = type === 'credit' || type === 'debit'
     ? monthNames.map((month, index) => ({
       month,
       entries: filteredTransactions.filter((entry) => Number(entry.date.slice(5, 7)) === index + 1),
@@ -566,7 +566,7 @@ function App() {
               <div><h2>{type === 'withdrawal' ? 'Recent ATM withdrawals' : 'Recent entries'}</h2><span className="entry-count">{filteredTransactions.length} {filteredTransactions.length === 1 ? 'entry' : 'entries'}</span></div>
               <label className="search-box"><Search size={16} /><input aria-label="Search transactions" placeholder="Search entries" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
             </div>
-            {type === 'credit' ? (
+            {type === 'credit' || type === 'debit' ? (
               <div className="month-panels">
                 {creditGroups.length ? creditGroups.map(({ month, entries }) => {
                   const monthTotal = entries.reduce((total, entry) => total + Number(entry.amount), 0);
@@ -574,7 +574,7 @@ function App() {
                     <details className="month-panel" key={month} open={month === monthNames[new Date().getMonth()]}>
                       <summary>
                         <span><strong>{month} {reportingYear}</strong><small>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small></span>
-                        <span className="month-panel-total">{money.format(monthTotal)}<ChevronDown size={17} /></span>
+                        <span className={`month-panel-total ${type}`}>{money.format(monthTotal)}<ChevronDown size={17} /></span>
                       </summary>
                       <div className="table-wrap">
                         <table>
@@ -585,7 +585,7 @@ function App() {
                               <td className="particular-cell">{entry.name}</td>
                               <td>{entry.paymentMode}</td>
                               <td className="details-cell">{entry.details || '—'}</td>
-                              <td className="amount-cell credit">+{money.format(entry.amount)}</td>
+                              <td className={`amount-cell ${type}`}>{type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
                               <td><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
                             </tr>
                           ))}</tbody>
@@ -593,7 +593,7 @@ function App() {
                       </div>
                     </details>
                   );
-                }) : <div className="empty-state month-empty"><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : 'No credit entries recorded yet'}</strong><span>{search ? 'Try another search.' : 'Saved credits will appear here.'}</span></div>}
+                }) : <div className="empty-state month-empty"><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : `No ${type} entries recorded yet`}</strong><span>{search ? 'Try another search.' : `Saved ${type === 'credit' ? 'credits' : 'debits'} will appear here.`}</span></div>}
               </div>
             ) : (
               <div className="table-wrap">
@@ -621,7 +621,7 @@ function App() {
                 </table>
               </div>
             )}
-            <div className="table-footnote"><span><span className="live-dot" />Live ledger</span><span>{type === 'credit' ? `${creditGroups.length} months` : `Showing ${filteredTransactions.length} entries`}</span></div>
+            <div className="table-footnote"><span><span className="live-dot" />Live ledger</span><span>{type === 'credit' || type === 'debit' ? `${creditGroups.length} months` : `Showing ${filteredTransactions.length} entries`}</span></div>
           </section>
             </>
           )}
