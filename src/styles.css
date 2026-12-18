@@ -399,5 +399,3 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
 }
 }
 tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf8; }
-.check-cell { width: 38px; text-align: center; } .check-cell input { width: 16px; height: 16px; accent-color: var(--green, #337355); cursor: pointer; }
-.table-footnote:has(.save-button) { padding: 12px 17px; font-size: 11px; }
