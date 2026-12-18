@@ -44,7 +44,7 @@ const reportScreens = {
 };
 const screenFromHash = () => {
   const screen = window.location.hash.slice(1);
-  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents', 'reports', ...Object.keys(reportScreens)].includes(screen) ? screen : 'home';
+  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents', 'reports', 'report-entries', ...Object.keys(reportScreens)].includes(screen) ? screen : 'home';
 };
 
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2950657061644791"
@@ -71,6 +71,7 @@ function App() {
   const [residents, setResidents] = useState([]);
   const [summary, setSummary] = useState(emptySummary);
   const [report, setReport] = useState(null);
+  const [selectedMonths, setSelectedMonths] = useState([]);
   const [residentForm, setResidentForm] = useState({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
   const [editingResidentId, setEditingResidentId] = useState(null);
   const [search, setSearch] = useState('');
@@ -321,9 +322,22 @@ function App() {
   }
 
   const reportConfig = reportScreens[type];
-  const isReportScreen = type === 'reports' || Boolean(reportConfig);
-  const pageTitle = reportConfig ? reportConfig.title : type === 'reports' ? 'Reports' : type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents';
-  const pageSubtitle = reportConfig ? reportConfig.subtitle : type === 'reports' ? 'Month-wise cash, bank and collection reports.' : type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.';
+  const isReportScreen = type === 'reports' || type === 'report-entries' || Boolean(reportConfig);
+  const sortedSelectedMonths = [...selectedMonths].sort((a, b) => a - b);
+  const reportEntries = type === 'report-entries'
+    ? transactions
+      .filter((entry) => selectedMonths.includes(Number(entry.date.slice(5, 7))))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    : [];
+  const reportEntryTotals = reportEntries.reduce((totals, entry) => ({
+    ...totals,
+    [entry.type]: totals[entry.type] + Number(entry.amount),
+  }), { credit: 0, debit: 0 });
+  function toggleMonth(month) {
+    setSelectedMonths((current) => current.includes(month) ? current.filter((value) => value !== month) : [...current, month]);
+  }
+  const pageTitle = type === 'report-entries' ? 'Credit and debit entries' : reportConfig ? reportConfig.title : type === 'reports' ? 'Reports' : type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents';
+  const pageSubtitle = type === 'report-entries' ? 'Entries for the months selected in the report.' : reportConfig ? reportConfig.subtitle : type === 'reports' ? 'Month-wise cash, bank and collection reports.' : type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.';
   const filteredTransactions = type === 'withdrawal'
     ? withdrawals
       .filter((entry) => `${entry.date} ${entry.withdrawnBy} ATM withdrawal`.toLowerCase().includes(search.toLowerCase()))
@@ -423,18 +437,52 @@ function App() {
               {error && <p className="error-message" role="alert">{error}</p>}
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Month</th>{reportConfig.columns.map((column) => <th className="amount-cell" key={column.label}>{column.label}</th>)}</tr></thead>
+                  <thead><tr><th className="check-cell"><input type="checkbox" aria-label="Select all months" checked={selectedMonths.length === 12} onChange={(event) => setSelectedMonths(event.target.checked ? monthNames.map((_, index) => index + 1) : [])} /></th><th>Month</th>{reportConfig.columns.map((column) => <th className="amount-cell" key={column.label}>{column.label}</th>)}</tr></thead>
                   <tbody>
                     {report && report.year === reportingYear ? report.months.map((row) => (
                       <tr key={row.month}>
+                        <td className="check-cell"><input type="checkbox" aria-label={`Select ${monthNames[row.month - 1]}`} checked={selectedMonths.includes(row.month)} onChange={() => toggleMonth(row.month)} /></td>
                         <td className="particular-cell">{monthNames[row.month - 1]} {reportingYear}</td>
                         {reportConfig.columns.map((column) => <td className={`amount-cell ${column.tone || ''}`} key={column.label}>{column.strong ? <strong>{money.format(column.value(row))}</strong> : money.format(column.value(row))}</td>)}
                       </tr>
-                    )) : <tr><td className="empty-state" colSpan={reportConfig.columns.length + 1}><strong>Loading report…</strong></td></tr>}
+                    )) : <tr><td className="empty-state" colSpan={reportConfig.columns.length + 2}><strong>Loading report…</strong></td></tr>}
                   </tbody>
                   {report && report.year === reportingYear && reportConfig.columns.length === 1 && (
-                    <tfoot><tr><td className="particular-cell">Total {reportingYear}</td><td className="amount-cell"><strong>{money.format(report.months.reduce((total, row) => total + reportConfig.columns[0].value(row), 0))}</strong></td></tr></tfoot>
+                    <tfoot><tr><td /><td className="particular-cell">Total {reportingYear}</td><td className="amount-cell"><strong>{money.format(report.months.reduce((total, row) => total + reportConfig.columns[0].value(row), 0))}</strong></td></tr></tfoot>
                   )}
+                </table>
+              </div>
+              <div className="table-footnote">
+                <span>{selectedMonths.length ? `${selectedMonths.length} ${selectedMonths.length === 1 ? 'month' : 'months'} selected` : 'Select one or more months to view their entries'}</span>
+                <button className="save-button" type="button" disabled={!selectedMonths.length} onClick={() => openScreen('report-entries')}><ArrowDownLeft size={16} />View credit &amp; debit entries</button>
+              </div>
+            </section>
+          ) : type === 'report-entries' ? (
+            <section className="ledger-section">
+              <div className="ledger-heading">
+                <div><h2>{sortedSelectedMonths.map((month) => monthNames[month - 1].slice(0, 3)).join(', ') || 'No month selected'} {reportingYear}</h2><span className="entry-count">{reportEntries.length} {reportEntries.length === 1 ? 'entry' : 'entries'}</span></div>
+                <button className="secondary-button" type="button" onClick={() => openScreen('reports')}><BarChart3 size={15} /> Back to reports</button>
+              </div>
+              {error && <p className="error-message" role="alert">{error}</p>}
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Particulars</th><th>Type</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th></tr></thead>
+                  <tbody>
+                    {reportEntries.length ? reportEntries.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                        <td className="particular-cell">{entry.name}</td>
+                        <td><span className={`type-tag ${entry.type}`}>{entry.type === 'credit' ? 'Credit' : 'Debit'}</span></td>
+                        <td>{entry.paymentMode}</td>
+                        <td className="details-cell">{entry.details || '—'}</td>
+                        <td className={`amount-cell ${entry.type}`}>{entry.type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
+                      </tr>
+                    )) : <tr><td className="empty-state" colSpan="6"><div className="empty-icon"><Landmark size={20} /></div><strong>{selectedMonths.length ? 'No entries in the selected months' : 'No months selected'}</strong><span>{selectedMonths.length ? 'Credits and debits will appear here.' : 'Go back to a report and tick the months you want to see.'}</span></td></tr>}
+                  </tbody>
+                  {reportEntries.length > 0 && <tfoot>
+                    <tr><td colSpan="5" className="particular-cell">Total credit</td><td className="amount-cell credit">{money.format(reportEntryTotals.credit)}</td></tr>
+                    <tr><td colSpan="5" className="particular-cell">Total debit</td><td className="amount-cell debit">{money.format(reportEntryTotals.debit)}</td></tr>
+                  </tfoot>}
                 </table>
               </div>
             </section>
