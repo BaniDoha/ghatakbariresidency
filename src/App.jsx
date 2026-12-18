@@ -378,6 +378,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      <div className="sticky-top">
       <CreditMarquee slim />
 
       <header className="site-header">
@@ -402,6 +403,7 @@ function App() {
         </nav>
         {auth.required && auth.authenticated && <button className="sign-out-button" type="button" onClick={signOut}>Sign out</button>}
       </header>
+      </div>
 
       {type === 'home' ? <LandingPage /> : (
       <main className="main-content">

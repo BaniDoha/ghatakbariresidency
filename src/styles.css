@@ -414,3 +414,6 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
 .credit-marquee.slim .credit-marquee-group span { padding: 3px 0; }
 .credit-marquee.slim .credit-marquee-group strong { font-size: 10px; }
 .credit-marquee.slim .credit-marquee-group i { margin: 0 20px; }
+
+.sticky-top { position: sticky; top: 0; z-index: 20; }
+.sticky-top .site-header { position: static; }
