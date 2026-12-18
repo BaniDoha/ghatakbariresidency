@@ -68,7 +68,7 @@ button { cursor: pointer; }
 .welcome-marquee-track {
   display: flex;
   width: max-content;
-  animation: marquee-mobile 15s linear infinite;
+  animation: marquee-mobile 26s linear infinite;
   will-change: transform;
 }
 
@@ -382,7 +382,7 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
 @media (max-width: 720px) {
 
   .welcome-marquee-track {
-    animation: marquee-mobile 8s linear infinite;
+    animation: marquee-mobile 14s linear infinite;
   }
 
   .welcome-marquee-group span {
