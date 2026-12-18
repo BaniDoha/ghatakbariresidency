@@ -398,3 +398,4 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
   -webkit-overflow-scrolling: touch;
 }
 }
+tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf8; }

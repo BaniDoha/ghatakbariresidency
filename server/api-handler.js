@@ -17,6 +17,26 @@ function isUniqueConstraintError(error) {
   return String(error.message || '').toLowerCase().includes('unique constraint');
 }
 
+// Opening cash/bank balances for a reporting year. 2026 uses the fixed carry-forward
+// figures; later years open with the closing balances of 2026.
+async function openingBalances(year) {
+  if (year === 2026) return { openingCash: 1100, openingBank: 3168 - 6721 };
+  const carryForward = await get(`
+    SELECT
+      COALESCE((SELECT cash_balance FROM account_balances WHERE year = 2025), 1100) +
+        COALESCE(SUM(CASE WHEN payment_mode = 'Cash' AND type = 'credit' THEN amount
+          WHEN payment_mode = 'Cash' AND type = 'debit' THEN -amount ELSE 0 END), 0) +
+        COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = '2026'), 0) AS cashBalance,
+      COALESCE((SELECT bank_balance FROM account_balances WHERE year = 2025), 3168) +
+        COALESCE((SELECT bank_adjustment FROM account_balances WHERE year = 2026), -6721) +
+        COALESCE(SUM(CASE WHEN payment_mode = 'Online' AND type = 'credit' THEN amount
+          WHEN payment_mode = 'Online' AND type = 'debit' THEN -amount ELSE 0 END), 0) -
+        COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = '2026'), 0) AS bankBalance
+    FROM transactions WHERE substr(transaction_date, 1, 4) = '2026'
+  `);
+  return { openingCash: carryForward.cashBalance, openingBank: carryForward.bankBalance };
+}
+
 export async function handleApiRequest(request, response) {
   const url = new URL(request.url, 'http://localhost');
   if (url.pathname === '/api/auth') {
@@ -80,25 +100,11 @@ export async function handleApiRequest(request, response) {
         COUNT(*) AS count
       FROM transactions WHERE substr(transaction_date, 1, 4) = ?
     `, [String(year)]);
-    const carryForward = await get(`
-      SELECT
-        COALESCE((SELECT cash_balance FROM account_balances WHERE year = 2025), 1100) +
-          COALESCE(SUM(CASE WHEN payment_mode = 'Cash' AND type = 'credit' THEN amount
-            WHEN payment_mode = 'Cash' AND type = 'debit' THEN -amount ELSE 0 END), 0) +
-          COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = '2026'), 0) AS cashBalance,
-        COALESCE((SELECT bank_balance FROM account_balances WHERE year = 2025), 3168) +
-          COALESCE((SELECT bank_adjustment FROM account_balances WHERE year = 2026), -6721) +
-          COALESCE(SUM(CASE WHEN payment_mode = 'Online' AND type = 'credit' THEN amount
-            WHEN payment_mode = 'Online' AND type = 'debit' THEN -amount ELSE 0 END), 0) -
-          COALESCE((SELECT SUM(amount) FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = '2026'), 0) AS bankBalance
-      FROM transactions WHERE substr(transaction_date, 1, 4) = '2026'
-    `);
+    const { openingCash, openingBank } = await openingBalances(year);
     const selectedWithdrawals = await get(`
       SELECT COALESCE(SUM(amount), 0) AS amount
       FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = ?
     `, [String(year)]);
-    const openingCash = year === 2026 ? 1100 : carryForward.cashBalance;
-    const openingBank = year === 2026 ? 3168 - 6721 : carryForward.bankBalance;
     const cashBalance = openingCash +
       (totals.cash - totals.cashDebits) +
       selectedWithdrawals.amount;
@@ -107,6 +113,53 @@ export async function handleApiRequest(request, response) {
       selectedWithdrawals.amount;
     const balance = cashBalance + bankBalance;
     sendJson(response, 200, { ...totals, cashBalance, bankBalance, balance, year });
+    return;
+  }
+
+  if (url.pathname === '/api/reports' && request.method === 'GET') {
+    const year = Number(url.searchParams.get('year') || new Date().getFullYear());
+    if (![2026, 2027].includes(year)) {
+      sendJson(response, 400, { error: 'Select a supported reporting year.' });
+      return;
+    }
+    const yearText = String(year);
+    const [txRows, withdrawalRows, opening] = await Promise.all([
+      all(`
+        SELECT CAST(substr(transaction_date, 6, 2) AS INTEGER) AS month,
+          COALESCE(SUM(CASE WHEN type = 'credit' AND payment_mode = 'Cash' THEN amount ELSE 0 END), 0) AS cashCollection,
+          COALESCE(SUM(CASE WHEN type = 'credit' AND payment_mode = 'Online' THEN amount ELSE 0 END), 0) AS onlineCollection,
+          COALESCE(SUM(CASE WHEN type = 'debit' AND payment_mode = 'Cash' THEN amount ELSE 0 END), 0) AS cashExpenses,
+          COALESCE(SUM(CASE WHEN type = 'debit' AND payment_mode = 'Online' THEN amount ELSE 0 END), 0) AS onlineExpenses
+        FROM transactions WHERE substr(transaction_date, 1, 4) = ? GROUP BY month
+      `, [yearText]),
+      all(`
+        SELECT CAST(substr(withdrawal_date, 6, 2) AS INTEGER) AS month, COALESCE(SUM(amount), 0) AS withdrawals
+        FROM atm_withdrawals WHERE substr(withdrawal_date, 1, 4) = ? GROUP BY month
+      `, [yearText]),
+      openingBalances(year),
+    ]);
+    let cashBalance = opening.openingCash;
+    let bankBalance = opening.openingBank;
+    const months = Array.from({ length: 12 }, (_, index) => {
+      const tx = txRows.find((row) => Number(row.month) === index + 1) || {};
+      const withdrawals = Number(withdrawalRows.find((row) => Number(row.month) === index + 1)?.withdrawals || 0);
+      const row = {
+        month: index + 1,
+        cashCollection: Number(tx.cashCollection || 0),
+        onlineCollection: Number(tx.onlineCollection || 0),
+        cashExpenses: Number(tx.cashExpenses || 0),
+        onlineExpenses: Number(tx.onlineExpenses || 0),
+        withdrawals,
+      };
+      row.openingCash = cashBalance;
+      row.openingBank = bankBalance;
+      cashBalance += row.cashCollection - row.cashExpenses + withdrawals;
+      bankBalance += row.onlineCollection - row.onlineExpenses - withdrawals;
+      row.closingCash = cashBalance;
+      row.closingBank = bankBalance;
+      return row;
+    });
+    sendJson(response, 200, { year, months });
     return;
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, IndianRupee, Landmark, Pencil, Plus, Search, Trash2, UserPlus, Users } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, BarChart3, Check, ChevronDown, IndianRupee, Landmark, Pencil, Plus, Search, Smartphone, Trash2, UserPlus, Users, Wallet } from 'lucide-react';
 import LandingPage from './LandingPage.jsx';
 
 const debitCategories = ['[MISC]', '[SWEEPER]', 'LIFT AMC'];
@@ -8,9 +8,43 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 const emptySummary = { credits: 0, debits: 0, cash: 0, online: 0, cashBalance: 0, bankBalance: 0, count: 0, balance: 0 };
 const payableAmount = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const reportScreens = {
+  'report-cash-balance': {
+    title: 'Cash balance in hand',
+    subtitle: 'Month-wise cash in hand at the end of every month.',
+    columns: [
+      { label: 'Opening balance', value: (row) => row.openingCash },
+      { label: 'Cash collection', value: (row) => row.cashCollection, tone: 'credit' },
+      { label: 'Cash expenses', value: (row) => row.cashExpenses, tone: 'debit' },
+      { label: 'ATM withdrawals', value: (row) => row.withdrawals, tone: 'credit' },
+      { label: 'Closing balance', value: (row) => row.closingCash, strong: true },
+    ],
+  },
+  'report-bank-balance': {
+    title: 'Bank balance',
+    subtitle: 'Month-wise bank account balance at the end of every month.',
+    columns: [
+      { label: 'Opening balance', value: (row) => row.openingBank },
+      { label: 'Online collection', value: (row) => row.onlineCollection, tone: 'credit' },
+      { label: 'Online expenses', value: (row) => row.onlineExpenses, tone: 'debit' },
+      { label: 'ATM withdrawals', value: (row) => row.withdrawals, tone: 'debit' },
+      { label: 'Closing balance', value: (row) => row.closingBank, strong: true },
+    ],
+  },
+  'report-online-collection': {
+    title: 'Online collection',
+    subtitle: 'Month-wise society receipts received online.',
+    columns: [{ label: 'Online collection', value: (row) => row.onlineCollection, tone: 'credit', strong: true }],
+  },
+  'report-cash-collection': {
+    title: 'Cash collection',
+    subtitle: 'Month-wise society receipts received in cash.',
+    columns: [{ label: 'Cash collection', value: (row) => row.cashCollection, tone: 'credit', strong: true }],
+  },
+};
 const screenFromHash = () => {
   const screen = window.location.hash.slice(1);
-  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents'].includes(screen) ? screen : 'home';
+  return ['home', 'transactions', 'credit', 'debit', 'withdrawal', 'residents', 'reports', ...Object.keys(reportScreens)].includes(screen) ? screen : 'home';
 };
 
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2950657061644791"
@@ -36,6 +70,7 @@ function App() {
   const [withdrawals, setWithdrawals] = useState([]);
   const [residents, setResidents] = useState([]);
   const [summary, setSummary] = useState(emptySummary);
+  const [report, setReport] = useState(null);
   const [residentForm, setResidentForm] = useState({ name: '', flatNumber: '', phone: '', email: '', payableAmount: '' });
   const [editingResidentId, setEditingResidentId] = useState(null);
   const [search, setSearch] = useState('');
@@ -54,6 +89,10 @@ function App() {
     setTransactions(rows);
     setWithdrawals(withdrawalRows);
     setSummary({ ...emptySummary, ...totals });
+  }
+
+  async function refreshReport() {
+    setReport(await request(`/api/reports?year=${reportingYear}`));
   }
 
   async function refreshResidents() {
@@ -75,10 +114,18 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (auth.authenticated && type !== 'home') {
+    if (auth.authenticated && reportScreens[type]) {
+      refreshReport().catch((loadError) => {
+        if (loadError.status === 401) {
+          setAuth((current) => ({ ...current, authenticated: false }));
+        }
+        setError(loadError.message);
+      });
+    }
+    if (auth.authenticated && type !== 'home' && type !== 'reports' && !reportScreens[type]) {
       refreshResidents().catch((loadError) => setError(loadError.message));
     }
-    if (auth.authenticated && type !== 'home' && type !== 'residents') {
+    if (auth.authenticated && type !== 'home' && type !== 'residents' && type !== 'reports' && !reportScreens[type]) {
       refresh().catch((loadError) => {
         if (loadError.status === 401) {
           setAuth((current) => ({ ...current, authenticated: false }));
@@ -144,6 +191,7 @@ function App() {
       setAuth((current) => ({ ...current, authenticated: false }));
       setTransactions([]);
       setWithdrawals([]);
+      setReport(null);
       setSummary(emptySummary);
       setError('');
     } catch (logoutError) {
@@ -272,6 +320,10 @@ function App() {
     }));
   }
 
+  const reportConfig = reportScreens[type];
+  const isReportScreen = type === 'reports' || Boolean(reportConfig);
+  const pageTitle = reportConfig ? reportConfig.title : type === 'reports' ? 'Reports' : type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents';
+  const pageSubtitle = reportConfig ? reportConfig.subtitle : type === 'reports' ? 'Month-wise cash, bank and collection reports.' : type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.';
   const filteredTransactions = type === 'withdrawal'
     ? withdrawals
       .filter((entry) => `${entry.date} ${entry.withdrawnBy} ATM withdrawal`.toLowerCase().includes(search.toLowerCase()))
@@ -302,10 +354,14 @@ function App() {
           <a className="site-nav-link" href="#gallery" onClick={(event) => navigateToSection(event, 'gallery')}>Gallery</a>
           <a className="site-nav-link" href="#location" onClick={(event) => navigateToSection(event, 'location')}>Location</a>
           <a className="site-nav-link" href="#contact" onClick={(event) => navigateToSection(event, 'contact')}>Contact Us</a>
-          <a className={`site-nav-link ${type !== 'home' ? 'active' : ''}`} href="#transactions" onClick={(event) => {
+          <a className={`site-nav-link ${type !== 'home' && !isReportScreen ? 'active' : ''}`} href="#transactions" onClick={(event) => {
             event.preventDefault();
             openScreen('transactions');
           }}>Ledger</a>
+          <a className={`site-nav-link ${isReportScreen ? 'active' : ''}`} href="#reports" onClick={(event) => {
+            event.preventDefault();
+            openScreen('reports');
+          }}>Reports</a>
         </nav>
         {auth.required && auth.authenticated && <button className="sign-out-button" type="button" onClick={signOut}>Sign out</button>}
       </header>
@@ -316,15 +372,15 @@ function App() {
           <section className="page-heading">
             <div>
               <p className="eyebrow">REPORTING YEAR {reportingYear}</p>
-              <h1>{type === 'transactions' ? 'Transactions' : type === 'credit' ? 'Credit entries' : type === 'debit' ? 'Debit entries' : type === 'withdrawal' ? 'ATM withdrawal' : 'Residents'}</h1>
-              <p className="page-subtitle">{type === 'transactions' ? 'Manage society credits, expenses, and withdrawals.' : type === 'credit' ? 'Record society income and member receipts.' : type === 'debit' ? 'Record society expenses and payments.' : type === 'withdrawal' ? 'Move funds from the bank account to cash in hand.' : 'Register residents and maintain the society directory.'}</p>
+              <h1>{pageTitle}</h1>
+              <p className="page-subtitle">{pageSubtitle}</p>
             </div>
             <div className="date-stamp"><span>REPORTING YEAR</span><label className="year-selector"><select aria-label="Reporting year" value={reportingYear} onChange={(event) => changeReportingYear(event.target.value)}><option value="2026">2026</option><option value="2027">2027</option></select></label></div>
           </section>
 
           {auth.authenticated ? (
             <>
-          {type !== 'residents' && <section className="summary-strip" aria-label="Current year totals">
+          {type !== 'residents' && !isReportScreen && <section className="summary-strip" aria-label="Current year totals">
             <div className="summary-item balance-summary"><span>NET BALANCE</span><strong>{money.format(summary.balance)}</strong><small>Cash plus bank balance</small></div>
             <div className="summary-item cash-summary"><span>CASH IN HAND</span><strong>{money.format(summary.cashBalance)}</strong><small>Cash credits less expenses, plus withdrawals</small></div>
             <div className="summary-item bank-summary"><span>BANK ACCOUNT</span><strong>{money.format(summary.bankBalance)}</strong><small>Online credits less expenses and withdrawals</small></div>
@@ -332,7 +388,57 @@ function App() {
             <div className="summary-item"><span>TOTAL DEBIT</span><strong>{money.format(summary.debits)}</strong><small>Recorded expenses</small></div>
           </section>}
 
-          {type === 'transactions' ? (
+          {type === 'reports' ? (
+            <section className="transactions-hub">
+              <div className="transactions-hub-heading">
+                <p className="eyebrow">REPORTS</p>
+                <h2>Society financial reports</h2>
+                <p>Choose a report to view month-wise figures for {reportingYear}.</p>
+              </div>
+              <div className="landing-actions" aria-label="Reports">
+                <button className="landing-action" type="button" onClick={() => openScreen('report-cash-balance')}>
+                  <span className="landing-action-icon credit"><Wallet size={18} /></span>
+                  <span><strong>Cash balance in hand</strong><small>Month-wise cash balance</small></span>
+                </button>
+                <button className="landing-action" type="button" onClick={() => openScreen('report-bank-balance')}>
+                  <span className="landing-action-icon withdrawal"><Landmark size={18} /></span>
+                  <span><strong>Bank balance</strong><small>Month-wise bank account balance</small></span>
+                </button>
+                <button className="landing-action" type="button" onClick={() => openScreen('report-online-collection')}>
+                  <span className="landing-action-icon residents"><Smartphone size={18} /></span>
+                  <span><strong>Online collection</strong><small>Month-wise online receipts</small></span>
+                </button>
+                <button className="landing-action" type="button" onClick={() => openScreen('report-cash-collection')}>
+                  <span className="landing-action-icon debit"><IndianRupee size={18} /></span>
+                  <span><strong>Cash collection</strong><small>Month-wise cash receipts</small></span>
+                </button>
+              </div>
+            </section>
+          ) : reportConfig ? (
+            <section className="ledger-section">
+              <div className="ledger-heading">
+                <div><h2>{reportConfig.title} · {reportingYear}</h2><span className="entry-count">12 months</span></div>
+                <button className="secondary-button" type="button" onClick={() => openScreen('reports')}><BarChart3 size={15} /> All reports</button>
+              </div>
+              {error && <p className="error-message" role="alert">{error}</p>}
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Month</th>{reportConfig.columns.map((column) => <th className="amount-cell" key={column.label}>{column.label}</th>)}</tr></thead>
+                  <tbody>
+                    {report && report.year === reportingYear ? report.months.map((row) => (
+                      <tr key={row.month}>
+                        <td className="particular-cell">{monthNames[row.month - 1]} {reportingYear}</td>
+                        {reportConfig.columns.map((column) => <td className={`amount-cell ${column.tone || ''}`} key={column.label}>{column.strong ? <strong>{money.format(column.value(row))}</strong> : money.format(column.value(row))}</td>)}
+                      </tr>
+                    )) : <tr><td className="empty-state" colSpan={reportConfig.columns.length + 1}><strong>Loading report…</strong></td></tr>}
+                  </tbody>
+                  {report && report.year === reportingYear && reportConfig.columns.length === 1 && (
+                    <tfoot><tr><td className="particular-cell">Total {reportingYear}</td><td className="amount-cell"><strong>{money.format(report.months.reduce((total, row) => total + reportConfig.columns[0].value(row), 0))}</strong></td></tr></tfoot>
+                  )}
+                </table>
+              </div>
+            </section>
+          ) : type === 'transactions' ? (
             <section className="transactions-hub">
               <div className="transactions-hub-heading">
                 <p className="eyebrow">ADMIN MENU</p>
