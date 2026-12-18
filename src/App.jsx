@@ -70,7 +70,7 @@ function CreditMarquee({ slim = false }) {
           <div className="credit-marquee-group" key={group}>
             {Array.from({ length: 4 }, (_, index) => (
               <span className="credit-item" key={index} style={{ '--i': index }}>
-                <span className="credit-lead">Designed &amp; developed by</span>
+                <span className="credit-lead">Designed &amp; Developed:</span>
                 <strong className="credit-name">{designCredit}</strong>
                 <i className="credit-star">✦</i>
               </span>
