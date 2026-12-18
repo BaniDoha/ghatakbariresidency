@@ -63,8 +63,23 @@ async function request(path, options) {
 }
 
 function CreditMarquee({ slim = false }) {
+  if (slim) {
+    return (
+      <div className="credit-marquee slim" aria-hidden="true">
+        <div className="credit-marquee-track">
+          {[0, 1].map((group) => (
+            <div className="credit-marquee-group" key={group}>
+              {Array.from({ length: 4 }, (_, index) => (
+                <span key={index}>Designed &amp; developed by <strong>{designCredit}</strong><i>✦</i></span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className={`credit-marquee${slim ? ' slim' : ''}`} role={slim ? undefined : 'contentinfo'} aria-hidden={slim || undefined}>
+    <div className="credit-marquee" role="contentinfo">
       <p className="credit-stage">
         <i className="credit-star left">✦</i>
         <span className="credit-lead">Designed &amp; developed by</span>
