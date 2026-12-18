@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, BarChart3, Check, ChevronDown, IndianRupee
 import LandingPage from './LandingPage.jsx';
 
 const debitCategories = ['[MISC]', '[SWEEPER]', 'LIFT AMC'];
+const designCredit = 'Bani Web Studio';
 const today = new Date().toISOString().slice(0, 10);
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const emptySummary = { credits: 0, debits: 0, cash: 0, online: 0, cashBalance: 0, bankBalance: 0, count: 0, balance: 0 };
@@ -701,6 +702,18 @@ function App() {
         </div>
       </main>
       )}
+
+      <div className="credit-marquee" role="contentinfo">
+        <div className="credit-marquee-track">
+          {[0, 1].map((group) => (
+            <div className="credit-marquee-group" key={group} aria-hidden={group === 1}>
+              {Array.from({ length: 4 }, (_, index) => (
+                <span key={index}>Designed &amp; developed by <strong>{designCredit}</strong><i>✦</i></span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

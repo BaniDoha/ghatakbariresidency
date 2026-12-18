@@ -400,3 +400,12 @@ td.amount-cell.debit { color: #a65c4c; font-weight: 600; }
 }
 tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf8; }
 .month-panel-total.debit { color: #a65c4c; }
+
+.credit-marquee { overflow: hidden; background: #102b56; color: #c9d4e6; border-top: 2px solid #dfb753; white-space: nowrap; font-size: 11px; letter-spacing: .04em; }
+.credit-marquee:hover .credit-marquee-track { animation-play-state: paused; }
+.credit-marquee-track { display: flex; width: max-content; animation: marquee-mobile 30s linear infinite; will-change: transform; }
+.credit-marquee-group { display: flex; flex-shrink: 0; }
+.credit-marquee-group span { display: inline-flex; align-items: center; padding: 8px 0; }
+.credit-marquee-group strong { margin-left: 5px; color: #f4d58a; font-family: Georgia, serif; font-style: italic; font-size: 12px; }
+.credit-marquee-group i { margin: 0 26px; color: #dfb753; font-style: normal; }
+@media (prefers-reduced-motion: reduce) { .credit-marquee-track { animation: none; } }
