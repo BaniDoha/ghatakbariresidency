@@ -472,22 +472,22 @@ function App() {
               </div>
               {error && <p className="error-message" role="alert">{error}</p>}
               <div className="table-wrap">
-                <table>
+                <table className="entry-table">
                   <thead><tr><th>Flat</th><th>Resident name</th><th>Phone</th><th>Status</th><th className="amount-cell">Payable</th><th className="amount-cell">Paid</th><th className="amount-cell">Pending</th></tr></thead>
                   <tbody>
                     {pendingRows.length ? pendingRows.map(({ resident, due, paid, pending }) => (
                       <tr key={resident.id}>
-                        <td className="particular-cell">{resident.flatNumber}</td>
-                        <td>{resident.name}</td>
-                        <td>{resident.phone}</td>
-                        <td><span className={`type-tag ${pendingOverdue ? 'debit' : 'credit'}`}>{pendingOverdue ? (paid > 0 ? 'Partly paid · overdue' : 'Overdue') : (paid > 0 ? 'Partly paid' : 'Due by 10th')}</span></td>
-                        <td className="amount-cell">{money.format(due)}</td>
-                        <td className="amount-cell">{money.format(paid)}</td>
-                        <td className="amount-cell debit">{money.format(pending)}</td>
+                        <td className="particular-cell" data-label="Flat">{resident.flatNumber}</td>
+                        <td data-label="Resident">{resident.name}</td>
+                        <td data-label="Phone">{resident.phone}</td>
+                        <td data-label="Status"><span className={`type-tag ${pendingOverdue ? 'debit' : 'credit'}`}>{pendingOverdue ? (paid > 0 ? 'Partly paid · overdue' : 'Overdue') : (paid > 0 ? 'Partly paid' : 'Due by 10th')}</span></td>
+                        <td className="amount-cell" data-label="Payable">{money.format(due)}</td>
+                        <td className="amount-cell" data-label="Paid">{money.format(paid)}</td>
+                        <td className="amount-cell debit" data-label="Pending">{money.format(pending)}</td>
                       </tr>
                     )) : <tr><td className="empty-state" colSpan="7"><div className="empty-icon"><Check size={20} /></div><strong>{residents.length ? 'No pending maintenance' : 'No residents registered yet'}</strong><span>{residents.length ? `Every resident with a payable amount has paid for ${monthNames[pendingMonth - 1]}.` : 'Register residents to track maintenance.'}</span></td></tr>}
                   </tbody>
-                  {pendingRows.length > 0 && <tfoot><tr><td colSpan="6" className="particular-cell">Total pending</td><td className="amount-cell debit">{money.format(pendingTotal)}</td></tr></tfoot>}
+                  {pendingRows.length > 0 && <tfoot><tr><td colSpan="6" className="particular-cell">Total pending</td><td className="amount-cell debit" data-label="">{money.format(pendingTotal)}</td></tr></tfoot>}
                 </table>
               </div>
               <div className="table-footnote"><span>A resident counts as paid when a credit entry in the month names them or their flat, e.g. “Name (3B)”. Residents with a payable amount of 0 are skipped.</span></div>
@@ -500,13 +500,13 @@ function App() {
               </div>
               {error && <p className="error-message" role="alert">{error}</p>}
               <div className="table-wrap">
-                <table>
+                <table className="entry-table">
                   <thead><tr><th>Month</th>{reportConfig.columns.map((column) => <th className="amount-cell" key={column.label}>{column.label}</th>)}</tr></thead>
                   <tbody>
                     {report && report.year === reportingYear ? report.months.map((row) => (
                       <tr key={row.month}>
-                        <td className="particular-cell">{monthNames[row.month - 1]} {reportingYear}</td>
-                        {reportConfig.columns.map((column) => <td className={`amount-cell ${column.tone || ''}`} key={column.label}>{column.strong ? <strong>{money.format(column.value(row))}</strong> : money.format(column.value(row))}</td>)}
+                        <td className="particular-cell month-title">{monthNames[row.month - 1]} {reportingYear}</td>
+                        {reportConfig.columns.map((column) => <td className={`amount-cell ${column.tone || ''}`} key={column.label} data-label={column.label}>{column.strong ? <strong>{money.format(column.value(row))}</strong> : money.format(column.value(row))}</td>)}
                       </tr>
                     )) : <tr><td className="empty-state" colSpan={reportConfig.columns.length + 1}><strong>Loading report…</strong></td></tr>}
                   </tbody>
@@ -675,24 +675,24 @@ function App() {
               </div>
             ) : (
               <div className="table-wrap">
-                <table>
+                <table className="entry-table">
                   <thead><tr><th>Date</th>{type === 'withdrawal' ? <><th>Withdrawal by</th><th className="amount-cell">Amount withdrawn</th></> : <><th>Particulars</th><th>Type</th><th>Method</th><th>Details</th><th className="amount-cell">Amount</th></>}<th><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>
                     {filteredTransactions.length ? filteredTransactions.map((entry) => type === 'withdrawal' ? (
                       <tr key={entry.id}>
-                        <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
-                        <td className="particular-cell">{entry.withdrawnBy || '—'}</td>
-                        <td className="amount-cell debit">{money.format(entry.amount)}</td>
-                        <td><button className="delete-button" type="button" title="Delete withdrawal" onClick={() => removeWithdrawal(entry.id)}><Trash2 size={15} /></button></td>
+                        <td className="date-cell" data-label="Date">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                        <td className="particular-cell" data-label="Withdrawal by">{entry.withdrawnBy || '—'}</td>
+                        <td className="amount-cell debit" data-label="Amount">{money.format(entry.amount)}</td>
+                        <td className="action-cell"><button className="delete-button" type="button" title="Delete withdrawal" onClick={() => removeWithdrawal(entry.id)}><Trash2 size={15} /></button></td>
                       </tr>
                     ) : (
                       <tr key={entry.id}>
-                        <td className="date-cell">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
-                        <td className="particular-cell">{entry.name}</td>
-                        <td><span className={`type-tag ${entry.type}`}>{entry.type === 'credit' ? 'Credit' : 'Debit'}</span></td>
-                        <td>{entry.paymentMode}</td><td className="details-cell">{entry.details || '—'}</td>
-                        <td className={`amount-cell ${entry.type}`}>−{money.format(entry.amount)}</td>
-                        <td><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
+                        <td className="date-cell" data-label="Date">{new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${entry.date}T00:00:00`))}</td>
+                        <td className="particular-cell" data-label="Particulars">{entry.name}</td>
+                        <td data-label="Type"><span className={`type-tag ${entry.type}`}>{entry.type === 'credit' ? 'Credit' : 'Debit'}</span></td>
+                        <td data-label="Method">{entry.paymentMode}</td><td className="details-cell" data-label="Details">{entry.details || '—'}</td>
+                        <td className={`amount-cell ${entry.type}`} data-label="Amount">{entry.type === 'credit' ? '+' : '−'}{money.format(entry.amount)}</td>
+                        <td className="action-cell"><button className="delete-button" type="button" title="Delete entry" onClick={() => removeEntry(entry.id)}><Trash2 size={15} /></button></td>
                       </tr>
                     )) : <tr><td className="empty-state" colSpan={type === 'withdrawal' ? 4 : 7}><div className="empty-icon"><Landmark size={20} /></div><strong>{search ? 'No matching entries' : type === 'withdrawal' ? 'No withdrawals recorded yet' : 'No entries recorded yet'}</strong><span>{search ? 'Try another search.' : type === 'withdrawal' ? 'Recorded ATM withdrawals will appear here.' : 'Your saved credits and debits will appear here.'}</span></td></tr>}
                   </tbody>

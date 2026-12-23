@@ -456,3 +456,12 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
   .entry-table td.empty-state { display: block; text-align: center; padding: 24px 0; }
   .entry-table td.empty-state::before { content: none; }
 }
+@media (max-width: 720px) {
+  .entry-table tfoot, .entry-table tfoot tr { display: block; }
+  .entry-table tfoot tr { padding: 12px; border-top: 2px solid #e3e8e1; background: #f8faf8; }
+  .entry-table tfoot td { display: flex; padding: 2px 0; background: transparent; border: 0; }
+  .entry-table td.month-title { padding-bottom: 6px; font-size: 12px; justify-content: flex-start; }
+  .entry-table td.month-title::before { content: none; }
+  .entry-table tr:has(td.action-cell) { padding-right: 40px; }
+  .entry-table td[data-label=""]::before { content: none; }
+}
