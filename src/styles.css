@@ -465,3 +465,15 @@ tfoot td { padding: 13px 16px; border-top: 2px solid #e3e8e1; background: #f8faf
   .entry-table tr:has(td.action-cell) { padding-right: 40px; }
   .entry-table td[data-label=""]::before { content: none; }
 }
+@media (max-width: 720px) {
+  table.entry-table { min-width: 0; width: 100%; }
+  .table-wrap:has(.entry-table) { overflow-x: hidden; }
+}
+@media (max-width: 720px) {
+  .site-nav { flex-wrap: wrap; overflow-x: visible; }
+}
+@media (max-width: 720px) {
+  .ledger-heading { flex-wrap: wrap; gap: 8px 12px; padding-top: 10px; padding-bottom: 10px; }
+  .ledger-heading > div { flex-wrap: wrap; }
+  .form-actions { flex-wrap: wrap; }
+}
